@@ -9,7 +9,7 @@ Download the whole repository and open `index.html` in a browser.
 
 | Action | Touch | Keyboard / mouse |
 |---|---|---|
-| Move the squad | Drag | Mouse, arrow keys or A / D |
+| Choose a lane | Drag | Mouse, arrow keys or A / D |
 | Airstrike (charged by kills) | Left button | Space or Q |
 | Shield (cooldown) | Right button | E |
 | Pick an upgrade card | Tap | 1 / 2 / 3 |
@@ -17,10 +17,14 @@ Download the whole repository and open `index.html` in a browser.
 
 ## Features
 
+- Route strategy: the road splits into 2 lanes at first, then 3 (level 8), 4 (level 25) and 5 (level 60). The squad holds one lane at a time.
+- Every lane ahead shows what it holds. The `!` number over a pack is roughly how many soldiers you need to clear it in time.
+- Fork sections put walls between lanes: once inside, you cannot switch.
+- Enemies you leave behind regroup at the finish. A level is won only when every enemy is gone.
 - Number gates: every bullet that hits a + / - gate raises its number by one.
 - Six weapons: pistol, machine gun, shotgun, rocket launcher, freeze gun and arc gun. Supply pods swap or level them up mid-run.
 - Upgrade cards in the middle of a level, ten in total, pick one of three.
-- Gate layouts: paired, single, staggered, sliding, triple, guarded, trap and buff gates.
+- Gates stand alone in their own lane: positive, negative, multiply, divide, sliding, guarded and buff gates.
 - Five enemy types, three boss attack patterns, and special levels: horde (x5), supply (x7) and big boss (x0).
 - Permanent squad upgrades and an armory.
 
