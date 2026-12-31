@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Squad Zero</title>
-<meta name="claude:search" content="Squad Zero：一款原创的 3D 跑酷射击闯关小游戏，共 1000 关。玩家带一队蓝色基础小人在海上石桥前进，左右拖动穿过加减乘除门壮大队伍，自动开火击退红色敌人，关底对战首领。有主界面、关卡地图、星级、金币升级和背景音乐。3D squad runner shooter, number gates, crowd shooter, 1000 levels, casual mobile style game.">
+<meta name="claude:search" content="Squad Zero：一款原创的 3D 跑酷射击闯关小游戏，共 1000 关。玩家带一队蓝色基础小人在简洁的白色场景中前进，左右拖动穿过加减乘除门壮大队伍，自动开火击退红色敌人，关底对战首领。有主界面、关卡地图、星级、金币升级和背景音乐。3D squad runner shooter, number gates, crowd shooter, 1000 levels, casual mobile style game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;800&display=swap">
 <style>
-:root{color-scheme:light;--ink:#1d2433;--coral:#d8432f;--stone:#fff3dc;--lamp:#ffd63d}
+:root{color-scheme:light;--ink:#1f2733;--coral:#e0452f;--main:#2f7fe6;--stone:#fff;--lamp:#ffd23d;--line:#d5dbe3}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#0e6f78;color:var(--ink);font:500 16px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+body{margin:0;background:#f3f5f8;color:var(--ink);font:500 16px/1.5 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;background:var(--stone)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button:disabled{cursor:default}
@@ -24,23 +24,24 @@ p{margin:0}
 <style>
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #top{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;max-width:680px;margin:auto;pointer-events:none}
-.pill{background:var(--stone);border-radius:12px;padding:9px 14px;font-weight:800;white-space:nowrap;box-shadow:0 3px 0 #0003}
-#top button{pointer-events:auto;border-radius:12px;width:44px;padding:0;display:grid;place-items:center;flex:none;box-shadow:0 3px 0 #0003}
+.pill{background:var(--stone);border-radius:12px;padding:9px 14px;font-weight:800;white-space:nowrap;box-shadow:0 3px 0 var(--line)}
+#top button{pointer-events:auto;border-radius:12px;width:44px;padding:0;display:grid;place-items:center;flex:none;box-shadow:0 3px 0 var(--line)}
 svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.bar{flex:1;height:14px;border-radius:9px;background:#1d243377;overflow:hidden}
+.bar{flex:1;height:14px;border-radius:9px;background:#cfd6df;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--lamp)}
-#bb{position:fixed;top:70px;left:0;right:0;margin:auto;width:min(86vw,420px);text-align:center;color:#fff;font-weight:800;text-shadow:0 2px 3px #000a}
+#bb{position:fixed;top:70px;left:0;right:0;margin:auto;width:min(86vw,420px);text-align:center;font-weight:800}
 #bb .bar{height:18px;border:3px solid var(--ink);background:var(--ink)}#bb i{background:var(--coral)}
 .view{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:72px 16px 20px;overflow:auto}
 .view>div{width:100%;max-width:480px}
-.big{width:100%;min-height:60px;background:var(--coral);color:#fff;border-radius:18px;font-weight:800;font-size:21px;box-shadow:0 5px 0 #96271a}
-.big:active{transform:translateY(3px);box-shadow:0 2px 0 #96271a}
-.sub{border-radius:16px;font-weight:800;min-height:52px;box-shadow:0 4px 0 #c9b58c;width:100%}
+.big{width:100%;min-height:60px;background:var(--main);color:#fff;border-radius:18px;font-weight:800;font-size:21px;box-shadow:0 5px 0 #1d58a8}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #1d58a8}
+.sub{border-radius:16px;font-weight:800;min-height:52px;box-shadow:0 4px 0 var(--line);width:100%}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
-.card{background:var(--stone);border-radius:24px;padding:20px;box-shadow:0 8px 0 #0004}
+.card{background:var(--stone);border-radius:24px;padding:20px;box-shadow:0 6px 24px #1f27332e}
+.card .sub{background:#eaeef3}
 #home{justify-content:space-between;pointer-events:none}#home>div{pointer-events:auto}
-#home h1{font-size:clamp(52px,15vw,76px);color:#fff;text-align:center;text-shadow:0 4px 0 #8f2c20,0 8px 18px #0006}
-#home p{text-align:center;color:#fff;font-weight:800;text-shadow:0 1px 4px #000a}
+#home h1{font-size:clamp(52px,15vw,76px);text-align:center}
+#home p{text-align:center;font-weight:800}
 </style>
 <canvas id="c" aria-label="游戏画面"></canvas>
 <div id="top"><span class="pill" id="lv"></span><div class="bar" id="pb"><i id="pg"></i></div><span style="flex:1" id="sp"></span>
@@ -55,19 +56,19 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 </section>
 
 <style>
-#map{background:#0e4f5cd9;justify-content:flex-start;padding-top:16px}
-#mh{display:flex;align-items:center;gap:10px;color:#fff;text-align:center}
+#map{background:#f3f5f8;justify-content:flex-start;padding-top:16px}
+#mh{display:flex;align-items:center;gap:10px;text-align:center}
 #mh div{flex:1}#mh h2{font-size:30px}
 #mh button,#mf button{color:var(--ink);border-radius:14px;padding:0 16px;font-weight:800;flex:none}
 #mh button{font-size:26px;line-height:1}#mh button:disabled{opacity:.35}
 #nodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
-#nodes button{aspect-ratio:1/.92;border-radius:20px;padding:0;font-weight:800;font-size:22px;line-height:1.1;box-shadow:0 6px 0 #c9b58c;position:relative}
-#nodes button:active{transform:translateY(3px);box-shadow:0 3px 0 #c9b58c}
+#nodes button{aspect-ratio:1/.92;border-radius:20px;padding:0;font-weight:800;font-size:22px;line-height:1.1;box-shadow:0 6px 0 var(--line);position:relative}
+#nodes button:active{transform:translateY(3px);box-shadow:0 3px 0 var(--line)}
 #nodes small{display:block;font-size:15px;color:#c98a00;min-height:18px;letter-spacing:1px}
-#nodes .boss{background:#ffb8a6;box-shadow:0 6px 0 #c4604b}
+#nodes .boss{background:#ffd3ca;box-shadow:0 6px 0 #e59a8a}
 #nodes .now{background:var(--lamp);box-shadow:0 6px 0 #b98d00}
-#nodes button:disabled{background:#3b7580;color:#a9ccd0;box-shadow:0 6px 0 #27565f}
-#nodes button:disabled small{color:#a9ccd0;font-size:13px;letter-spacing:0}
+#nodes button:disabled{background:#e4e8ed;color:#6b7583;box-shadow:0 6px 0 #d0d6de}
+#nodes button:disabled small{color:#6b7583;font-size:13px;letter-spacing:0}
 #mf{display:flex;gap:10px;justify-content:space-between}#mf button{flex:1}
 </style>
 <section class="view" id="map" hidden><div>
@@ -80,8 +81,8 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 #card h2{font-size:38px}#card>p{margin:6px 0 12px}
 #stars{font-size:40px;line-height:1.1;color:#e0a100;letter-spacing:6px}
 #ups{display:grid;gap:8px;margin-bottom:14px}
-#ups button{background:#fff;border-radius:14px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;box-shadow:0 3px 0 #dcc9a3}
-#ups button:disabled{color:#6d6a66;background:#f6ecd6}
+#ups button{background:#f7f9fb;border-radius:14px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;box-shadow:0 3px 0 var(--line)}
+#ups button:disabled{color:#6d6a66;background:#eef1f5}
 #ups b{font-weight:800;display:block}#ups span{font-size:14px}
 </style>
 <section class="view" id="panel" hidden><div class="card" id="card">
