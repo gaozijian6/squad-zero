@@ -20,8 +20,18 @@ Download the whole repository and open `index.html` in a browser.
 - Number gates: every bullet that hits a + / - gate raises its number by one.
 - Six weapons: pistol, machine gun, shotgun, rocket launcher, freeze gun and arc gun. Supply pods swap or level them up mid-run.
 - Upgrade cards in the middle of a level, ten in total, pick one of three.
+- Gate layouts: paired, single, staggered, sliding, triple, guarded, trap and buff gates.
 - Five enemy types, three boss attack patterns, and special levels: horde (x5), supply (x7) and big boss (x0).
 - Permanent squad upgrades and an armory.
+
+## Difficulty model
+
+`D(L) = [1 + 9 * ln(1 + L/25) / ln 41] * wave(L mod 10)`, clamped to 1-10 (`js/data.js`).
+
+The log term sets the long-term rise; the wave makes a sawtooth every ten levels: easy restart, a small peak at x5, a breather at x7 and the highest peak at x0.
+`D` drives enemy health, enemy count, trap-gate chance, mixed-formation chance, running speed and boss attack rate.
+Each of the 1,000 levels also has a small correction (`TUNE`) fitted by simulating an average player, so pass rates follow `D`.
+After repeated losses on a level, enemy health drops 6% per loss, up to 24%.
 
 ## Structure
 
