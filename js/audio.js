@@ -29,8 +29,8 @@ function hitSounds(dt){for(const k in HIT){const h=HIT[k];h.cd-=dt;if(h.n&&h.cd<
 const SCALE=[0,2,3,5,7,8,10],MAJOR=[0,2,4,5,7,9,11];
 const SONG={
   calm:{bpm:104,maj:1,ch:[0,3,0,4,5,3,4,0],mel:['4---7-9-','a---7---','9-7-4---','6---8---','9---7-5-','a-9-7---','8-6-4-6-','7-------']},
-  run:{bpm:128,maj:1,ch:[0,3,0,4,0,3,1,4,5,3,0,4,5,3,4,4],mel:['4.457-9-','a-9.7-5-','7.4.2.4-','6-5.4---','4.457-9-','c-a.9.a-','a.8.7.5-','6.8.b---','9-7.9.c-','a-7.5---','9.9.b-9-','8---6.8-','9-7.5.7-','a.a.c-a-','b-8.6.8-','b.b.b---']},
-  boss:{bpm:148,ch:[0,0,5,6,0,0,3,6],mel:['7.7.4.7-','9-8.7.4-','9.9.7.5-','8---6.8-','7.7.4.7-','b-9.7---','a.a.7.5-','8.a.8.6-']}};
+  run:{bpm:140,ch:[0,0,5,6,0,0,3,4,5,6,0,0,3,3,4,4],mel:['0--02-4-','7---4---','5--57-9-','8---6---','7--79-b-','b-a-9-7-','a--a7-5-','8---b---','c--c9-7-','a--a8-6-','9-7-4-7-','9-------','a-a.a-c-','c---a---','b-b.8-6-','b---8---']},
+  boss:{bpm:156,ch:[0,0,5,4,0,0,3,4],mel:['0.0.2.0-','4-2-0---','5.5.7.5-','8-6-4---','7.7.9.7-','b-9-7---','a.a.c.a-','b-8-b---']}};
 function kit(c,dst,ns){
   const note=(f,t,len,type,v,cut,at=.008)=>{const o=c.createOscillator(),q=c.createBiquadFilter(),a=c.createGain();o.type=type;o.frequency.value=f;q.type='lowpass';q.frequency.setValueAtTime(cut,t);q.frequency.exponentialRampToValueAtTime(Math.max(120,cut*.4),t+len);
     a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(v,t+at);a.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(q).connect(a).connect(dst);o.start(t);o.stop(t+len+.02)};
@@ -40,47 +40,45 @@ function kit(c,dst,ns){
   const horn=(f,t,len,v)=>{note(f,t,len,'sawtooth',v,1150,.035);note(f*1.004,t,len,'sawtooth',v*.8,950,.045);note(f,t,len,'triangle',v*.9,1400,.03)}; // 铜管：滤掉尖的高频
   return{note,drum,kick,wood,horn};
 }
-// 主界面与闯关：木琴 + 柔和铜管 + 圆低音 + 行进鼓
+// 主界面：木琴 + 圆低音 + 轻打击，明快休闲
 function bright({note,drum,kick,wood,horn},hz,G,i,e,t0,root,kind,alt){
-  const run=kind==='run',lo=root>2?-1:0;
+  const lo=root>2?-1:0;
   const m=G.mel[i];for(let k=0;k<8;k++){const h=m[k];if(h==='.'||h==='-')continue;let n=1;while(m[k+n]==='-')n++;const d=parseInt(h,16),t=t0+k*e;
-    if(run){if(alt&&i<8){wood(hz(d,1),t,.13);wood(hz(d,0),t,.07)}else{horn(hz(d,0),t,n*e*1.05,.07);wood(hz(d,1),t,.06)}}
-    else{wood(hz(d,1),t,.15);note(hz(d,0),t,n*e*1.1,'triangle',.045,1500,.02)}}
-  if(!run){
+    {wood(hz(d,1),t,.15);note(hz(d,0),t,n*e*1.1,'triangle',.045,1500,.02)}}
+  {
     for(const d of[0,2,4])note(hz(root+d,lo),t0,e*8.3,'triangle',.04,1000,.18);
     for(const k of[0,3,4,6])note(hz(root+(k===6?4:0),lo-1),t0+k*e,e*1.5,'triangle',.17,600,.01);
     for(const[k,d]of[[1,2],[2,4],[5,4],[7,2]])wood(hz(root+d,lo+1),t0+k*e,.035);
-    for(let k=0;k<8;k++)drum(t0+k*e,5200,'bandpass',k%2?.045:.02,.05);kick(t0,.16);kick(t0+4*e,.13);drum(t0+2*e,1900,'bandpass',.05,.06);drum(t0+6*e,1900,'bandpass',.05,.06);return}
-  // 闯关：弦乐短弓推进
-  for(let k=0;k<8;k++){const a=k%4===0?1:k%2?.55:.75;note(hz(root,lo-1),t0+k*e,e*.62,'sawtooth',.13*a,620,.006);note(hz(root+4,lo-1),t0+k*e,e*.5,'sawtooth',.05*a,800,.006);note(hz(root,lo-1)/2,t0+k*e,e*.8,'sine',.12*a,400,.008)}
-  for(const k of[0,3])for(const d of[0,2,4])horn(hz(root+d,lo),t0+k*e,e*.9,.018);                                   // 和弦重音
-  kick(t0,.42);kick(t0+3*e,.26);kick(t0+4*e,.38);
-  const tom=(t,f,v)=>{note(f,t,.22,'sine',v,900,.002);drum(t,420,'lowpass',v*.8,.07)};if(i%2)for(const[k,f]of[[5,150],[6,125],[7,100]])tom(t0+k*e,f,.2);
-  // 军鼓十六分行进，重音在二、四拍
-  const p=i%4===3?[0,0,1,0,3,0,1,1,0,1,1,0,3,2,2,3]:[0,0,1,0,3,0,0,1,0,0,1,0,3,0,1,1];
-  p.forEach((v,k)=>{if(!v)return;const t=t0+k*e/2,g=[0,.05,.11,.21][v];drum(t,2300,'bandpass',g,.05+.03*v);if(v>2)note(185,t,.08,'triangle',.1,900,.002)});
-  if(i%8===0)drum(t0,4800,'bandpass',.12,.9);
+    for(let k=0;k<8;k++)drum(t0+k*e,5200,'bandpass',k%2?.045:.02,.05);kick(t0,.16);kick(t0+4*e,.13);drum(t0+2*e,1900,'bandpass',.05,.06);drum(t0+6*e,1900,'bandpass',.05,.06);}
 }
 function playBar(c,dst,ns,t0,kind,bar,key){
   const K=kit(c,dst,ns);
   const G=SONG[kind],i=bar%G.ch.length,e=30/G.bpm,hz=(d,o)=>220*Math.pow(2,((G.maj?MAJOR:SCALE)[((d%7)+7)%7]+12*Math.floor(d/7)+key)/12+o),root=G.ch[i];
   const{note,drum,kick}=K;
   if(G.maj)return bright(K,hz,G,i,e,t0,root,kind,Math.floor(bar/G.ch.length)%2);
-  // 主旋律
-  const m=G.mel[i];for(let k=0;k<8;k++){const h=m[k];if(h==='.'||h==='-')continue;let n=1;while(m[k+n]==='-')n++;const d=parseInt(h,16),t=t0+k*e,l=n*e;
-    if(kind==='calm'){note(hz(d,1),t,l*1.5,'sine',.13,5000);note(hz(d,2),t,l*.7,'sine',.03,6000)}
-    else{note(hz(d,1),t,l*1.05,'square',.06,kind==='boss'?2600:2200);note(hz(d,1)*1.005,t,l*1.05,'sawtooth',.035,2400)}}
-  // 和弦铺底
-  for(const d of[0,2,4])note(hz(root+d,root>2?-1:0),t0,e*8.2,'triangle',kind==='calm'?.055:.032,1400,kind==='calm'?.25:.05);
-  if(kind==='calm'){note(hz(root,root>2?-2:-1),t0,e*7,'triangle',.13,700,.03);for(let k=0;k<8;k++)note(hz(root+[0,2,4,7,4,2,4,2][k],root>2?0:1),t0+k*e,e*1.6,'triangle',.032,2600);return}
-  // 低音、琶音、鼓
-  const bo=root>2?-2:-1;
-  for(let k=0;k<8;k++){note(hz(root+(k===6?4:k===3&&kind==='boss'?7:0),bo),t0+k*e,e*.85,'sawtooth',.13,kind==='boss'?900:620);
-    if(kind==='run')note(hz(root+[0,4,2,7,4,2,7,4][k],root>2?0:1),t0+k*e+e/2,e*.7,'triangle',.035,3000);
-    drum(t0+k*e,8000,'highpass',k%2?.05:.028,.04);if(kind==='boss')drum(t0+k*e+e/2,9000,'highpass',.025,.03)}
-  for(const k of kind==='boss'?[0,2,3,4,6,7]:[0,2,4,6])kick(t0+k*e,.3);
-  for(const k of[2,6]){drum(t0+k*e,1700,'bandpass',.24,.13);note(190,t0+k*e,.09,'triangle',.09,1200,.002)}
-  if(i%8===7)for(let k=0;k<4;k++)drum(t0+(6+k/2)*e,2100,'bandpass',.1+k*.04,.08);
+  battle(K,hz,G,i,e,t0,root,kind==='boss');
+}
+// 战斗：低音弦乐十六分急奏 + 战鼓 + 厚铜管，小调
+function battle({note,drum,kick,horn},hz,G,i,e,t0,root,hot){
+  const lo=root>2?-2:-1,h=e/2;
+  const brass=(f,t,len,v)=>{note(f,t,len,'sawtooth',v,2100,.02);note(f*1.006,t,len,'sawtooth',v*.8,1700,.03);note(f/2,t,len,'sawtooth',v*.7,900,.02)};
+  const taiko=(t,v)=>{note(98,t,.34,'sine',v,600,.002);note(62,t,.42,'sine',v*.9,300,.002);drum(t,520,'bandpass',v*2.2,.08);note(210,t,.09,'triangle',v*.8,900,.002)};
+  // 主旋律：铜管齐奏，低八度加厚
+  const m=G.mel[i];for(let k=0;k<8;k++){const c=m[k];if(c==='.'||c==='-')continue;let n=1;while(m[k+n]==='-')n++;brass(hz(parseInt(c,16),0),t0+k*e,n*e*1.02,hot?.12:.13)}
+  // 弦乐急奏：根音持续敲击，重音处跳到小三度、五度
+  const os=hot?[0,0,7,0,0,1,0,0,7,0,0,1,0,4,2,1]:[0,0,0,4,0,0,2,0,0,0,0,4,0,2,4,2];
+  os.forEach((d,k)=>{const a=k%4===0?1:k%2?.55:.72,f=hz(root+d,lo);note(f,t0+k*h,h*.8,'sawtooth',.1*a,1000,.004);note(f*1.008,t0+k*h,h*.8,'sawtooth',.08*a,1100,.004);note(f*2,t0+k*h,h*.7,'sawtooth',.075*a,1900,.004)});
+  // 低音与和弦重击
+  for(const k of[0,3,6])note(hz(root,lo)/(lo===-1?2:1),t0+k*e,e*(k===6?1.8:2.6),'triangle',.11,420,.006);
+  for(const k of hot?[0,3,5]:[0,3])for(const d of[0,4,7])horn(hz(root+d,lo),t0+k*e,e*.8,.055);
+  for(const d of[0,2,4])note(hz(root+d,lo+1),t0,e*8.1,'triangle',.028,1200,.08);
+  // 战鼓
+  (i%4===3?[1,0,.5,0,1,0,.5,.5,1,.5,0,.5,1,.6,.8,1]:[1,0,0,.55,0,0,.9,0,.5,0,.9,0,0,.55,.7,.4]).forEach((v,k)=>v&&taiko(t0+k*h,v*.15));
+  for(const k of hot?[0,2,4,6]:[0,3,4])kick(t0+k*e,.24);
+  for(const k of[2,6]){drum(t0+k*e,1900,'bandpass',.42,.16);drum(t0+k*e,3600,'highpass',.07,.1);note(175,t0+k*e,.1,'triangle',.14,900,.002)}
+  for(let k=0;k<16;k++)drum(t0+k*h,7500,'highpass',k%4===2?.045:hot||k%2===0?.022:.012,.035);
+  if(i%4===0)drum(t0,5000,'bandpass',.2,1.3);
+  if(i%8===7)for(let k=0;k<8;k++)drum(t0+(4+k/2)*e,2300,'bandpass',.07+k*.025,.07);
 }
 // 胜负短曲：[第几拍, 音级, 拍长]
 function jingle(c,dst,ns,t0,win){
