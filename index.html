@@ -44,6 +44,7 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 </style>
 <canvas id="c" aria-label="游戏画面"></canvas>
 <div id="top"><span class="pill" id="lv"></span><div class="bar" id="pb"><i id="pg"></i></div><span style="flex:1" id="sp"></span>
+<button id="mus" aria-label="音乐开关"><svg viewBox="0 0 24 24"><circle cx="7" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M10 18V6l10-2v12"/><path id="mx" d="M3 3l18 18" stroke="#d8432f"/></svg></button>
 <button id="snd" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wav" d="M17 8q3 4 0 8"/></svg></button>
 <button id="pau" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
 <div id="bb" hidden><div class="bar"><i id="bh"></i></div><span id="bn"></span></div>
@@ -113,7 +114,7 @@ const chap=l=>Math.floor((l-1)/PER),theme=l=>TH[chap(l)%TH.length];
 const chapName=c=>TH[c%TH.length][0]+(c>=TH.length?' '+['','二','三','四','五'][Math.floor(c/TH.length)]+'巡':'');
 
 /* ================= 存档、升级 ================= */
-let save={max:1,oil:0,up:[0,0,0],mute:false,stars:''};
+let save={max:1,oil:0,up:[0,0,0],mute:false,music:true,stars:''};
 const take=d=>{if(d&&Array.isArray(d.up)&&d.up.length===3)save={...save,...d}};
 try{take(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save))}catch(e){}};
@@ -147,6 +148,47 @@ const HS={
   boss:v=>{hiss(.07,.2*v,600);snd(R(200,230),.1,'sawtooth',.07*v,95)},
   gate:v=>{const g=HIT.gate.v,f=g<0?clamp(420+g*3,240,420):clamp(620+g*5,620,1250);snd(f,.07,'triangle',.12*v,f*1.12);hiss(.02,.06*v,5000)}};
 function hitSounds(dt){for(const k in HIT){const h=HIT[k];h.cd-=dt;if(h.n&&h.cd<=0){HS[k](Math.min(1.5,.75+h.n*.09));h.n=0;h.cd=.05}}}
+
+/* ================= 背景音乐：代码作曲，按小节排演奏 ================= */
+// 旋律每个字符是一个八分音符：数字/字母 = 小调音阶级数（十六进制），- 延长，. 休止
+const SCALE=[0,2,3,5,7,8,10];
+const SONG={
+  calm:{bpm:84,ch:[0,5,2,6,3,0,5,6],mel:['4---2---','9---7---','6---4-2-','8-------','7---5---','4---7---','9---7-5-','6-------']},
+  run:{bpm:128,ch:[0,5,2,6,0,5,2,6,3,0,5,6,3,0,5,6],mel:['4-2.4.7-','9-7.5---','6-4.6.9-','8-6.8---','7-4.7.9-','a-9.7-5-','9.8.6-4-','6-8-6---','7-5.3.5-','4---2.4-','5.7.9-7-','8---6---','a-9.7-5-','7---4.7-','9-a-9.7-','8.6.8-a-']},
+  boss:{bpm:148,ch:[0,0,5,6,0,0,3,6],mel:['7.7.4.7-','9-8.7.4-','9.9.7.5-','8---6.8-','7.7.4.7-','b-9.7---','a.a.7.5-','8.a.8.6-']}};
+function playBar(c,dst,ns,t0,kind,bar,key){
+  const G=SONG[kind],i=bar%G.ch.length,e=30/G.bpm,hz=(d,o)=>220*Math.pow(2,(SCALE[((d%7)+7)%7]+12*Math.floor(d/7)+key)/12+o),root=G.ch[i];
+  const note=(f,t,len,type,v,cut,at=.008)=>{const o=c.createOscillator(),q=c.createBiquadFilter(),a=c.createGain();o.type=type;o.frequency.value=f;q.type='lowpass';q.frequency.setValueAtTime(cut,t);q.frequency.exponentialRampToValueAtTime(Math.max(120,cut*.4),t+len);
+    a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(v,t+at);a.gain.exponentialRampToValueAtTime(.0008,t+len);o.connect(q).connect(a).connect(dst);o.start(t);o.stop(t+len+.02)};
+  const drum=(t,f,type,v,len)=>{const b=c.createBufferSource(),q=c.createBiquadFilter(),a=c.createGain();b.buffer=ns;q.type=type;q.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0008,t+len);b.connect(q).connect(a).connect(dst);b.start(t,Math.random()*.4,len+.02)};
+  const kick=(t,v)=>{const o=c.createOscillator(),a=c.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(46,t+.11);a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0008,t+.2);o.connect(a).connect(dst);o.start(t);o.stop(t+.22)};
+  // 主旋律
+  const m=G.mel[i];for(let k=0;k<8;k++){const h=m[k];if(h==='.'||h==='-')continue;let n=1;while(m[k+n]==='-')n++;const d=parseInt(h,16),t=t0+k*e,l=n*e;
+    if(kind==='calm'){note(hz(d,1),t,l*1.5,'sine',.13,5000);note(hz(d,2),t,l*.7,'sine',.03,6000)}
+    else{note(hz(d,1),t,l*1.05,'square',.06,kind==='boss'?2600:2200);note(hz(d,1)*1.005,t,l*1.05,'sawtooth',.035,2400)}}
+  // 和弦铺底
+  for(const d of[0,2,4])note(hz(root+d,root>2?-1:0),t0,e*8.2,'triangle',kind==='calm'?.055:.032,1400,kind==='calm'?.25:.05);
+  if(kind==='calm'){note(hz(root,root>2?-2:-1),t0,e*7,'triangle',.13,700,.03);for(let k=0;k<8;k++)note(hz(root+[0,2,4,7,4,2,4,2][k],root>2?0:1),t0+k*e,e*1.6,'triangle',.032,2600);return}
+  // 低音、琶音、鼓
+  const bo=root>2?-2:-1;
+  for(let k=0;k<8;k++){note(hz(root+(k===6?4:k===3&&kind==='boss'?7:0),bo),t0+k*e,e*.85,'sawtooth',.13,kind==='boss'?900:620);
+    if(kind==='run')note(hz(root+[0,4,2,7,4,2,7,4][k],root>2?0:1),t0+k*e+e/2,e*.7,'triangle',.035,3000);
+    drum(t0+k*e,8000,'highpass',k%2?.05:.028,.04);if(kind==='boss')drum(t0+k*e+e/2,9000,'highpass',.025,.03)}
+  for(const k of kind==='boss'?[0,2,3,4,6,7]:[0,2,4,6])kick(t0+k*e,.3);
+  for(const k of[2,6]){drum(t0+k*e,1700,'bandpass',.24,.13);note(190,t0+k*e,.09,'triangle',.09,1200,.002)}
+  if(i%8===7)for(let k=0;k<4;k++)drum(t0+(6+k/2)*e,2100,'bandpass',.1+k*.04,.08);
+}
+let mbus,mt=0,mbar=0,mkind='';
+function music(){
+  if(!ac||ac.state!=='running')return;
+  if(!mbus){mbus=ac.createGain();mbus.gain.value=0;mbus.connect(ac.destination)}
+  mbus.gain.setTargetAtTime(!save.music?0:mode==='pause'?.28:.85,ac.currentTime,.12);
+  if(!save.music){mt=0;return}
+  const k=S&&(mode==='play'||mode==='pause')?(S.boss?'boss':'run'):'calm',L=S?S.L:selL;
+  if(mt<ac.currentTime){mt=ac.currentTime+.06;if(!mkind)mbar=0}
+  while(mt<ac.currentTime+.3){if(k!==mkind){mkind=k;mbar=0}playBar(ac,mbus,noise,mt,k,mbar++,[0,2,-2,3,-3,1,-1,4,-4,-5][chap(L)%10]);mt+=240/SONG[k].bpm}
+}
+setInterval(music,90);
 
 /* ================= 关卡与规则 ================= */
 let S=null,mode='home';
@@ -298,7 +340,7 @@ function hud(){
   $('top').hidden=mode==='map';$('lv').textContent=pl?'第 '+S.L+' 关':'灯油 '+big(save.oil);
   $('pb').hidden=$('pau').hidden=!pl;$('sp').hidden=pl;if(pl)$('pg').style.width=(S.boss?100:clamp(S.dist/S.len*100,0,100))+'%';
   const B=pl&&S.boss;$('bb').hidden=!B;if(B){$('bh').style.width=Math.max(0,B.hp/B.max*100)+'%';$('bn').textContent=(S.big?'墨潮大首领 ':'墨潮首领 ')+big(Math.max(0,B.hp))}
-  $('wav').style.display=save.mute?'none':'';
+  $('wav').style.display=save.mute?'none':'';$('mx').style.display=save.music?'none':'';$('mus').setAttribute('aria-pressed',save.music);
 }
 function play(l){unlock();if(l>save.max)l=save.max;newGame(l);selL=l;mode='play';show('');document.activeElement?.blur()}
 function pause(){if(mode!=='play')return;panel('已暂停','队伍原地待命。',['继续',()=>{mode='play';show('')}],0,false);mode='pause';hud()}
@@ -307,12 +349,12 @@ $('toup').onclick=()=>{panel('升级队伍','灯油来自闯关，重玩旧关�
 $('ok').onclick=()=>okFn();$('pmap').onclick=()=>{mode='';openMap(S?chap(S.L):undefined)};$('phome').onclick=$('mback').onclick=home;
 $('prev').onclick=()=>openMap(page-1);$('next').onclick=()=>openMap(page+1);$('mnow').onclick=()=>openMap();
 $('nodes').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)play(+b.dataset.l)};
-$('pau').onclick=pause;$('snd').onclick=()=>{save.mute=!save.mute;unlock();store();hud()};
+$('pau').onclick=pause;$('mus').onclick=()=>{save.music=!save.music;unlock();store();hud()};$('snd').onclick=()=>{save.mute=!save.mute;unlock();store();hud()};
 $('ups').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const i=+b.id[1];save.oil-=cost(i);save.up[i]++;store();unlock();snd(500,.15,'triangle',.1,900);drawUps();hud()};
 const kset=(e,v)=>{if(/^(ArrowLeft|KeyA)$/.test(e.code))keys.l=v;else if(/^(ArrowRight|KeyD)$/.test(e.code))keys.r=v;else return;if(mode==='play')e.preventDefault()};
 addEventListener('keydown',e=>{kset(e,true);if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){if(mode==='play')pause();else if(mode==='pause')okFn()}});
 addEventListener('keyup',e=>kset(e,false));addEventListener('blur',()=>{keys.l=keys.r=false});
-document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();ac?.suspend()}else ac?.resume()});
 
 /* ================= 3D 引擎（WebGL2，无外部依赖） ================= */
 const cv=$('c'),gl=cv.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -569,7 +611,7 @@ function start(d){
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()});cv.addEventListener('webglcontextrestored',()=>{init();size()});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>save);
 if(hot?.ready)hot.ready(start);else start(hot?.data);
-window.__game={get S(){return S},get mode(){return mode},save,step,play,expUp,get save(){return save}};
+window.__game={SONG,playBar,get ac(){return ac},get kind(){return mkind},get S(){return S},get mode(){return mode},save,step,play,expUp,get save(){return save}};
 }
 </script>
 </body>
