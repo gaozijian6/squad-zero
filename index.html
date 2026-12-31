@@ -41,7 +41,7 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 .card .sub{background:#eaeef3}
 #home{justify-content:space-between;pointer-events:none}#home>div{pointer-events:auto}
 #home h1{font-size:clamp(52px,15vw,76px);text-align:center;color:#2468d8;-webkit-text-stroke:8px #fff;paint-order:stroke fill;filter:drop-shadow(0 5px 0 #1b4a9c) drop-shadow(0 10px 14px #1f27333d)}
-#home p{text-align:center;font-weight:800}
+#home p{text-align:center;font-weight:800;margin-top:6px}#home p b{color:#fff;border-radius:9px;padding:2px 9px}
 </style>
 <canvas id="c" aria-label="游戏画面"></canvas>
 <div id="top"><span class="pill" id="lv"></span><div class="bar" id="pb"><i id="pg"></i></div><span style="flex:1" id="sp"></span>
@@ -84,6 +84,7 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 #nodes button{aspect-ratio:1/.92;border-radius:20px;padding:0;font-weight:800;font-size:22px;line-height:1.1;box-shadow:0 6px 0 var(--line);position:relative}
 #nodes button:active{transform:translateY(3px);box-shadow:0 3px 0 #b9c4d2,0 6px 12px #1f273326}
 #nodes small{display:block;font-size:15px;color:#c98a00;min-height:18px;letter-spacing:1px}
+#nodes u{position:absolute;top:0;right:0;font-size:12px;text-decoration:none;color:#fff;background:var(--t);border-radius:0 20px 0 12px;padding:3px 8px 3px 7px}
 #nodes .boss{background:#ffd3ca;box-shadow:0 6px 0 #e59a8a}
 #nodes .now{background:var(--lamp);box-shadow:0 6px 0 #b98d00}
 #nodes button:disabled{background:#e4e8ed;color:#6b7583;box-shadow:0 6px 0 #d0d6de}
