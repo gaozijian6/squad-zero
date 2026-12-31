@@ -11,12 +11,13 @@ function newGame(L){
   for(let i=0;i<n;i++){segs.push(pool[Math.floor(r()*pool.length)]);if(i%3!==2)segs.push('gate')}
   segs.push('chest','mob');
   S={L,r,segs,big,i:0,next:14,dist:0,len:segs.length*GAP+70,want:6+2*k,
-    ep:(1+.12*k)*(1+.08*k),hard:.74+.1*Math.min(1,(L-1)/10)+.42*L/(L+260)+(big?.06:0),
+    ep:(1+.12*k)*(1+.08*k),hard:.68+.1*Math.min(1,(L-1)/10)+.1*L/(L+260)+(big?.06:0),
     n:6+save.up[0]*2,px:0,tx:0,vx:0,pow:1+save.up[1]*.12,rate:1+save.up[2]*.08,
     cd:0,shots:[],foes:[],gates:[],chests:[],rolls:[],drops:[],fx:[],txt:[],boss:null,t:0,intro:1.7,shake:0,kills:0,over:0,won:false};
   S.base=S.pow*S.rate;
 }
-const HP=()=>S.want*4*S.ep*S.hard;
+// 血量以预期人数为基准；队伍明显超出预期时敌人也跟着变硬，避免一枪一个
+const HP=()=>{const E=S.want,n=Math.max(E,S.n);return Math.pow(E,.35)*Math.pow(n,.65)*4*S.ep*S.hard};
 // 每次齐射的弹道数。门从出现那一刻起就能打，每命中一颗子弹数字 +1
 const RCAP=1.25,streams=n=>clamp(Math.ceil(n/5),1,6);
 // 按前一段路况估计一扇门大约会吃到多少秒的火力（由自动试玩统计得出）
@@ -27,16 +28,18 @@ function gate(z){
   const bad=q<.42?{op:'+',v:-Math.round(E*.35)-2-off}:q<.68?{op:'÷',v:2}:{op:'+',v:Math.round((E*.45+3)*.3)-off};
   S.gates.push({z,s:(r()<.5?[good,bad]:[bad,good]).map(p=>({...p,got:0,hit:0}))});S.want=E*1.45+3;
 }
-const foe=(x,z,hp,k=0)=>S.foes.push({x:clamp(x,-4.3,4.3),z,hp,max:hp,k,r:[.55,.5,1.15][k],hit:0,w:R(0,6)});
+const bullet=()=>S.n*S.pow*Math.max(1,S.rate/RCAP)/streams(S.n);
+// 血量下限随出场时的火力走；另外单发伤害最多打掉四成血，所以任何敌人至少要挨 3 枪
+const foe=(x,z,hp,k=0)=>(hp=Math.max(hp,bullet()*2.6))&&S.foes.push({x:clamp(x,-4.3,4.3),z,hp,max:hp,k,r:[.55,.5,1.15][k],hit:0,w:R(0,6)});
 function spawn(kind){
   const z=FAR,h=HP(),r=S.r,rr=(a,b)=>a+r()*(b-a),c=rr(-2,2);
   if(kind==='gate')return gate(z);
-  if(kind==='chest'){const x=r()<.5?-2.6:2.6;S.chests.push({x,z,hp:h*1.05,max:h*1.05,hit:0,kind:r()<.5?'快':'强'});for(let i=0;i<5;i++)foe(-x+rr(-1.4,1.4),z+rr(0,6),h*.07);return}
-  if(kind==='roller'){const x=r()<.5?-2.5:2.5;S.rolls.push({x,z:z-2},{x:-x,z:z+11});for(let i=0;i<6;i++)foe(-x+rr(-1,1),z+i*.6,h*.06);return}
-  if(kind==='rush'){for(let i=0;i<12;i++)foe(c+rr(-2.5,2.5),z+i*1.1,h*.09,1);return}
-  if(kind==='brute'){foe(-2.2,z,h*.6,2);foe(2.2,z+7,h*.6,2);return}
-  if(kind==='mix'){foe(c,z+4,h*.5,2);for(let i=0;i<8;i++)foe(c+rr(-3,3),z+i,h*.06,i%2);return}
-  const K=Math.min(30,12+Math.floor(S.L/3));for(let i=0;i<K;i++)foe(c+rr(-2.6,2.6),z+rr(0,13),h*1.35/K);
+  if(kind==='chest'){const x=r()<.5?-2.6:2.6;S.chests.push({x,z,hp:h*1.05,max:h*1.05,hit:0,kind:r()<.5?'快':'强'});for(let i=0;i<3;i++)foe(-x+rr(-1.3,1.3),z+i*2.4,h*.17);return}
+  if(kind==='roller'){const x=r()<.5?-2.5:2.5;S.rolls.push({x,z:z-2},{x:-x,z:z+11});for(let i=0;i<3;i++)foe(-x+rr(-1,1),z+i*2,h*.16);return}
+  if(kind==='rush'){for(let i=0;i<8;i++)foe(c+rr(-2.5,2.5),z+i*1.7,h*.16,1);return}
+  if(kind==='brute'){foe(-2.2,z,h*.75,2);foe(2.2,z+7,h*.75,2);return}
+  if(kind==='mix'){foe(c,z+4,h*.6,2);for(let i=0;i<5;i++)foe(c+rr(-3,3),z+i*1.6,h*.15,i%2);return}
+  const K=Math.min(14,7+Math.floor(S.L/8));for(let i=0;i<K;i++)foe(c+rr(-2.6,2.6),z+i*13/K,h*1.5/K);
 }
 function boss(){const hp=HP()*(S.big?9:6.5);S.boss={x:0,z:FAR,hp,max:hp,hit:0,cd:2.2,add:5,t:0,s:S.big?1.25:.9};snd(90,.8,'sawtooth',.1,45)}
 function say(s,x,z,c,b=1){S.txt.push({s,x,z,c,t:0,b})}
@@ -83,7 +86,7 @@ function step(dt){
     HIT[ty===0?(best.k===2?'brute':'foe'):['','chest','gate','boss'][ty]].n++;
     if(S.fx.length<120)S.fx.push({x:s.x,z:bz-(ty===3?2.4*B.s:.5),y:1,vx:R(-2,2),vy:R(1,4),vz:-2,c:GOLD,t:0,l:.2});
     if(ty===2){best.v++;best.got++;HIT.gate.v=best.v;continue}
-    best.hp-=s.d;
+    best.hp-=ty===0?Math.min(s.d,best.max*.4):s.d;if(ty===0)best.z+=best.k===2?.03:.12; // 中弹微微后退
     if(best.hp<=0){
       if(ty===0){S.kills++;burst(best.x,best.z,INK,best.k===2?18:7);snd(R(240,320),.09,'sine',.05,90)}
       if(ty===1){best.dead=1;burst(best.x,best.z,GOLD,18);snd(520,.25,'triangle',.1,1100);
@@ -113,7 +116,7 @@ function step(dt){
     B.t+=dt;B.hit-=dt;if(B.z>36)B.z-=30*dt;else if(B.t>20)B.z-=2.8*dt;B.x=Math.sin(B.t*.7)*2;
     if(B.z<=36){B.cd-=dt;B.add-=dt;
       if(B.cd<=0){B.cd=2.1-1.1*S.L/(S.L+60);S.drops.push({x:S.px,t:0});if(S.L>5)S.drops.push({x:clamp(S.px+(Math.random()<.5?-3.1:3.1),-4.2,4.2),t:-.25})}
-      if(B.add<=0){B.add=5;for(let i=0;i<4;i++)foe(B.x+R(-3,3),B.z-2+R(0,3),HP()*.06,S.L>20?i%2:0)}}
+      if(B.add<=0){B.add=5;for(let i=0;i<3;i++)foe(B.x+R(-3,3),B.z-2+R(0,3),HP()*.12,S.L>20?i%2:0)}}
     if(B.z<3){lose(S.n,S.px);return}
   }
   for(const d of S.drops){d.t+=dt;if(d.t>=1.15){d.dead=1;burst(d.x,0,IRON,14,.2);snd(120,.15,'sine',.09,50);if(Math.abs(d.x-S.px)<1.25+spread()*.4){lose(S.n*.11+1,d.x);if(S.over)return}}}
