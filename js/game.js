@@ -3,20 +3,30 @@ let S=null,mode='home';
 const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 // 走到第 L 关时，正常玩家每项升级大约能到的级数；敌人强度以它为基准
 const expUp=L=>Math.log(1+(40*(L-1)+5*(L-1)*(L-1))/225)/Math.log(1.4);
+/* ---------- 关卡编排：一关由五幕组成 ----------
+   热身（长队伍）→ 抉择（补给与岔路）→ 考验（连续战斗）→ 喘息（金币与增益）→ 高潮（最密的敌阵）→ 首领 */
+const GATES=['pair','single','stag','slide','tri','lure','trap'];
+function script(L,r,K,type){
+  const out=[],fights=[['mob',1],['rush',2],['bomb',4],['brute',8],['spit',11],['roller',14],['mix',25]].filter(f=>L>=f[1]).map(f=>f[0]);
+  let lg='',lf='';
+  const pick=(a,last)=>{const b=a.length>1?a.filter(x=>x!==last):a;return b[Math.floor(r()*b.length)]};
+  const G=()=>{const ok=GATES.filter(k=>({pair:1,single:1,stag:2,lure:3,slide:4,tri:6,trap:9})[k]<=L&&(k!=='trap'&&k!=='tri'||r()<K.risk+.25));return lg=pick(ok,lg)};
+  const F=()=>lf=L>=25&&r()<K.mix?'mix':pick(fights.filter(f=>f!=='mix'),lf);
+  if(L===1)return['pair','mob','single','chest','mob','buff','mob'];
+  const n=Math.min(4,1+Math.floor(L/8));
+  out.push(r()<.6?'pair':'single',F(),G());                                                       // 热身
+  out.push(L>=5&&r()<.5?'depot':'chest',F(),G(),'perk');                                          // 抉择
+  for(let i=0;i<n;i++){out.push(F());if(type==='怪潮'||i%2===0&&r()<K.mix)out.push(F());out.push(type==='补给'&&i%2===0?'chest':G())} // 考验
+  out.push('rest','buff');if(L>=20)out.push('perk');                                              // 喘息
+  out.push(F(),'lure',type==='怪潮'?'rush':F(),'chest',F());                                      // 高潮
+  return out;
+}
+const LEN={perk:0,rest:20,stag:34,trap:32,slide:25,lure:30,buff:20,single:22,depot:28};
 function newGame(L){
-  const r=rng(L*7919+13),k=expUp(L),big=L%10===0,type=typeOf(L),segs=['gate','mob','gate'];
-  const pool=['mob'];if(L>=2)pool.push('rush');if(L>=4)pool.push('bomb');if(L>=8)pool.push('brute');if(L>=11)pool.push('spit');if(L>=14)pool.push('roller');if(L>=25)pool.push('mix','mix');
-  const pick=()=>pool[Math.floor(r()*pool.length)],n=3+Math.min(4,Math.floor(L/6));
-  segs.push('chest');
-  for(let i=0;i<n;i++){
-    if(type==='怪潮'){segs.push(pick(),pick());if(i%2===0)segs.push('gate')}
-    else if(type==='补给')segs.push(i%2?pick():'chest','gate');
-    else{segs.push(pick());if(i%3!==2)segs.push('gate')}
-    if(L>1&&(i===1||i===4))segs.push('perk');
-  }
-  segs.push('chest','mob');
-  S={L,r,segs,big,type,i:0,next:14,dist:0,len:segs.filter(s=>s!=='perk').length*GAP+70,want:6+2*k,
-    ep:(1+.12*k)*(1+.08*k),hard:.76+.1*Math.min(1,(L-1)/10)+.65*L/(L+260)+(big?.06:0),
+  const [tv,th]=tuneOf(L),r=rng(L*7919+13+tv*104729),k=expUp(L),big=L%10===0,type=typeOf(L),K=knobs(L),segs=script(L,r,K,type);
+  const help=save.fail[0]===L?Math.min(.24,save.fail[1]*.06):0;                                  // 连续失败时的战术支援：每次敌人血量 -6%，最多 -24%
+  S={L,r,K,segs,big,type,help,i:0,next:14,dist:0,len:segs.reduce((a,s)=>a+(LEN[s]??GAP),0)+70,want:6+2*k,sp:K.speed,
+    ep:(1+.12*k)*(1+.08*k),hard:K.hp*th*(1-help),
     n:6+save.up[0]*2,px:0,tx:0,vx:0,pow:1+save.up[1]*.12,rate:1+save.up[2]*.08,
     w:save.eq,wl:1,crit:0,burst:0,gp:1,armor:1,enK:1,en:0,shCd:1,shT:0,shield:0,strike:[],gold:0,perks:[],
     cd:0,shots:[],foes:[],gates:[],chests:[],rolls:[],coins:[],drops:[],fx:[],txt:[],boss:null,t:0,intro:1.7,shake:0,kills:0,over:0,won:false};
@@ -27,34 +37,52 @@ function newGame(L){
 const HP=()=>{const E=S.want,n=Math.max(E,S.n);return Math.pow(E,.35)*Math.pow(n,.65)*4*S.ep*S.hard};
 // 每次齐射的弹道数。门从出现那一刻起就能打，每命中一颗子弹数字 +1
 const RCAP=1.25,streams=n=>clamp(Math.ceil(n/5),1,6);
-const FIRE={first:6,other:2.5};   // 一扇门大约会吃到多少秒的火力（由自动试玩统计得出）
+const FIRE=3;   // 一扇门大约会吃到多少秒的火力（由自动试玩统计得出）
 const dpsMul=()=>WP[S.w].dps*(1+.25*(S.wl-1))*(1+.06*wlvOf(S.w));
 const spread=()=>Math.min(2.2,.31*Math.sqrt(Math.min(S.n,50)));
 
 /* ---------- 出怪 ---------- */
-function gate(z){
-  const E=S.want,r=S.r,hits=streams(E)*4*Math.min(RCAP,1+.08*expUp(S.L))*FIRE[S.i<2?'first':'other'],off=Math.round(hits*Math.min(.8,.5+S.L*.02)),add=Math.round(E*.45)+3-off;
-  const good=r()<.2?{op:'×',v:2}:{op:'+',v:add},q=r();
-  const bad=q<.42?{op:'+',v:-Math.round(E*.35)-2-off}:q<.68?{op:'÷',v:2}:{op:'+',v:Math.round((E*.45+3)*.3)-off};
-  S.gates.push({z,s:(r()<.5?[good,bad]:[bad,good]).map(p=>({...p,got:0,hit:0}))});S.want=E*1.45+3;
-  if(r()<.55||S.type==='补给'){const a=r()*2.6-1.3,b=r()<.5?-1:1;for(let i=0;i<8;i++)S.coins.push({x:clamp(a+b*Math.sin(i*.5)*2.2,-3.9,3.9),z:z+6+i*1.7})}
+// 一扇门：中心 x、半宽 w；amp 不为 0 时左右移动。op：+ × ÷，rate / pow 为增益门
+const door=(z,x,w,op,v,o)=>S.gates.push({z,x,x0:x,w,op,v,got:0,hit:0,amp:0,ph:0,...o});
+const coins=(z,n,f)=>{for(let i=0;i<n;i++)S.coins.push({x:clamp(f(i),-4,4),z:z+i*1.7})};
+const HALF=2.72;
+function gate(kind,z){
+  const E=S.want,r=S.r,D=S.K.D,s=r()<.5?-1:1,hits=streams(E)*4*Math.min(RCAP,1+.08*expUp(S.L))*FIRE,off=Math.round(hits*Math.min(.8,.3+D*.03));
+  const good=m=>Math.round((E*.45+3)*m)-off,bad=m=>-Math.min(Math.round(E*.6),Math.round((E*.35+2)*m)+off);   // 陷阱门最多扣掉预期人数的六成
+  const grow=m=>S.want=E*(1+.45*m)+3*m;
+  if(kind==='pair'){const q=r();door(z,s*HALF,HALF,...(r()<.2?['×',2]:['+',good(1)]));door(z,-s*HALF,HALF,...(q<.45?['+',bad(1)]:q<.7?['÷',2]:['+',good(.3)]));grow(1)}
+  else if(kind==='single'){door(z,s*HALF,2.5,'+',good(1.05));if(r()<S.K.risk+.3){foe(-s*2.6,z-3,HP()*.2,S.L>3?3:0);foe(-s*3.2,z,HP()*.2)}else coins(z-5,7,()=>-s*2.7);grow(.95)}                 // 一边是门，另一边是怪或金币
+  else if(kind==='stag'){door(z,s*HALF,2.5,'+',good(.62));door(z+12,-s*HALF,2.5,'+',good(.62));coins(z+2,6,i=>s*(2.7-i*1.08));grow(1.05)}                                                      // 前后错开，走 S 形两扇都能拿
+  else if(kind==='slide'){door(z,0,1.75,r()<.35?'×':'+',0,{amp:3,ph:r()*6});const g=S.gates[S.gates.length-1];g.v=g.op==='×'?2:good(1.25);grow(.9)}                                              // 会左右移动，要追着打
+  else if(kind==='tri'){const o=[0,1,2].sort(()=>r()-.5),p=[['+',good(1.2)],['+',bad(1)],r()<.5?['÷',2]:['+',good(.25)]];o.forEach((c,i)=>door(z,(i-1)*3.6,1.78,...p[c]));grow(1)}
+  else if(kind==='trap'){door(z,s*HALF,2.6,'+',bad(1.1));door(z+11,-s*HALF,2.6,r()<.4?'÷':'+',0);const g=S.gates[S.gates.length-1];g.v=g.op==='÷'?2:bad(1);coins(z-2,4,()=>-s*2.7);coins(z+9,4,()=>s*2.7)} // 连续两个陷阱，绕过去有金币
+  else if(kind==='lure'){door(z+9,s*HALF,2.5,...(r()<.4?['×',2]:['+',good(1.5)]));const k=S.L>=8&&r()<.5;if(k)foe(s*2.7,z,HP()*.62,2);else for(let i=0;i<5;i++)foe(s*(2.7+(i%2?.9:-.9)),z-3+i*2,HP()*.15);grow(.85)} // 好门有怪守着：打还是绕
+  else if(kind==='buff'){const a=r()<.5?['rate','pow']:['pow','rate'];if(r()<.5){door(z,-HALF,HALF,a[0],15);door(z,HALF,HALF,a[1],15)}else door(z,s*HALF,2.5,a[0],20);S.ep*=1.13}
 }
 // 种类：0 独眼怪 1 冲刺兽 2 岩甲怪 3 自爆怪 4 炮手怪
 const foe=(x,z,hp,k=0)=>S.foes.push({x:clamp(x,-4.3,4.3),z,hp,max:hp,k,r:[.55,.5,1.15,.6,.7][k],hit:0,w:R(0,6),slow:0,cd:1.2,ammo:3});
+// 敌阵队形：给出第 i 只的横向位置
+function form(n,r){const c=(r()-.5)*4,s=r()<.5?-1:1,k=Math.floor(r()*5);return i=>[
+  ()=>c+(r()-.5)*5,                       // 散兵
+  ()=>s*2.7+(r()-.5)*1.6,                 // 单侧纵队，另一侧空出来
+  ()=>(i%2?1:-1)*(2.6+(r()-.5)),          // 两翼夹击
+  ()=>Math.sin(i*.75)*3.4,                // 蛇形
+  ()=>((i%5)-2)*1.7][k]()}                // 横排
 function spawn(kind){
-  const z=FAR,h=HP(),r=S.r,rr=(a,b)=>a+r()*(b-a),c=rr(-2,2);
-  if(kind==='gate')return gate(z);
-  if(kind==='perk'){const p=PERKS.map((_,i)=>i).filter(i=>!S.perks.includes(i)&&!(i===9&&S.wl>2));S.choose=Array.from({length:3},()=>p.splice(Math.floor(r()*p.length),1)[0]);S.next-=GAP;return}
-  if(kind==='chest'){
-    const x=r()<.5?-2.6:2.6,open=Object.keys(WP).filter(k=>k!=='pistol'&&WP[k].lv<=S.L),men=r()<.3&&S.i>5;
-    S.chests.push({x,z,hp:h*.95,max:h*.95,hit:0,kind:men?'men':open[Math.floor(r()*open.length)]});for(let i=0;i<3;i++)foe(-x+rr(-1.3,1.3),z+i*2.4,h*.15);return}
+  const z=FAR,h=HP(),r=S.r,rr=(a,b)=>a+r()*(b-a),q=S.K.dense,wave=(n,step,hp,k,z0=0)=>{n=Math.round(n*q);const f=form(n,r);for(let i=0;i<n;i++)foe(f(i),z+z0+i*step/q,h*hp/q,typeof k==='function'?k(i):k)};
+  if(kind==='buff'||GATES.includes(kind))return gate(kind,z);
+  if(kind==='perk'){const p=PERKS.map((_,i)=>i).filter(i=>!S.perks.includes(i)&&!(i===9&&S.wl>2));S.choose=Array.from({length:3},()=>p.splice(Math.floor(r()*p.length),1)[0]);return}
+  if(kind==='rest'){const a=rr(-1.5,1.5);coins(z,12,i=>a+Math.sin(i*.55)*2.6);return}
+  const open=Object.keys(WP).filter(k=>k!=='pistol'&&WP[k].lv<=S.L),pod=(x,z,hp,k)=>S.chests.push({x,z,hp:h*hp,max:h*hp,hit:0,kind:k}),any=()=>open[Math.floor(r()*open.length)];
+  if(kind==='chest'){const x=r()<.5?-2.6:2.6;pod(x,z,.85,r()<.3&&S.i>5?'men':any());const n=Math.round(3*q);for(let i=0;i<n;i++)foe(-x+rr(-1.3,1.3),z+i*2.4,h*.45/n);return}
+  if(kind==='depot'){pod(-2.7,z,.9,any());pod(2.7,z+3,.9,'men');return}                      // 两个补给舱：要枪还是要人，火力够才能都拿
   if(kind==='roller'){const x=r()<.5?-2.5:2.5;S.rolls.push({x,z:z-2},{x:-x,z:z+11});for(let i=0;i<3;i++)foe(-x+rr(-1,1),z+i*2,h*.16);return}
-  if(kind==='rush'){for(let i=0;i<8;i++)foe(c+rr(-2.5,2.5),z+i*1.7,h*.16,1);return}
-  if(kind==='bomb'){for(let i=0;i<8;i++)foe(c+rr(-2.6,2.6),z+i*1.5,h*.15,i%3===1?3:0);return}
-  if(kind==='spit'){foe(-2.8,z+2,h*.3,4);foe(2.8,z+2,h*.3,4);for(let i=0;i<4;i++)foe(c+rr(-2,2),z+i*2,h*.15);return}
-  if(kind==='brute'){foe(-2.2,z,h*.75,2);foe(2.2,z+7,h*.75,2);return}
-  if(kind==='mix'){foe(c,z+4,h*.55,2);for(let i=0;i<6;i++)foe(c+rr(-3,3),z+i*1.6,h*.14,[0,1,3][i%3]);if(r()<.5)foe(-c,z+9,h*.25,4);return}
-  const K=Math.min(14,7+Math.floor(S.L/8));for(let i=0;i<K;i++)foe(c+rr(-2.6,2.6),z+i*13/K,h*1.5/K);
+  if(kind==='rush')return wave(7,1.8,.17,1);
+  if(kind==='bomb')return wave(7,1.7,.17,i=>i%3===1?3:0);
+  if(kind==='spit'){foe(-3,z+2,h*.3,4);foe(3,z+2,h*.3,4);return wave(4,2,.15,0)}
+  if(kind==='brute'){const s=r()<.5?-1:1;foe(s*2.4,z,h*.75,2);foe(-s*2.4,z+9,h*.7,2);return}
+  if(kind==='mix'){foe(rr(-2.5,2.5),z+4,h*.55,2);if(r()<.5)foe(rr(-3,3),z+10,h*.25,4);return wave(5,1.8,.15,i=>[0,1,3][i%3])}
+  wave(7,1.9,.21,0);
 }
 // 首领三种招式：0 投弹 1 光束扫道 2 召唤
 function boss(){const hp=HP()*(S.big?9:6.5);S.boss={x:0,z:FAR,hp,max:hp,hit:0,cd:2.2,add:5,t:0,slow:0,s:S.big?1.25:.9,kind:S.big?3:S.L%3};snd(90,.8,'sawtooth',.1,45)}
@@ -112,11 +140,11 @@ function step(dt){
   if(S.intro>0){S.intro-=dt;return}
   S.t+=dt;S.shake=Math.max(0,S.shake-dt);S.shield=Math.max(0,S.shield-dt);S.shT=Math.max(0,S.shT-dt);
   if(S.over){S.over-=dt;fxStep(dt*.6);if(S.over<=0)finish();return}
-  const mv=S.boss?0:SPEED*dt;S.dist+=mv;
+  const mv=S.boss?0:S.sp*dt;S.dist+=mv;
   if(keys.l)S.tx-=12*dt;if(keys.r)S.tx+=12*dt;
   const lim=LANE-.4-spread()*.5;S.tx=clamp(S.tx,-lim,lim);
   const ox=S.px;S.px+=(S.tx-S.px)*Math.min(1,dt*13);S.vx+=((S.px-ox)/dt-S.vx)*Math.min(1,dt*10);
-  if(S.i<S.segs.length){S.next-=mv;if(S.next<=0){spawn(S.segs[S.i++]);S.next+=GAP}}
+  if(S.i<S.segs.length){S.next-=mv;if(S.next<=0){const k=S.segs[S.i++];spawn(k);S.next+=LEN[k]??GAP}}
   else if(!S.boss&&!S.foes.length&&!S.gates.length&&!S.chests.length&&!S.rolls.length)boss();
   S.cd-=dt;S.fs=(S.fs||0)-dt;while(S.cd<=0)shoot();
   const B=S.boss;
@@ -127,7 +155,7 @@ function step(dt){
     let best=null,bz=1e9,ty;
     for(const f of S.foes)if(f.hp>0&&f.z<bz&&f.z>=z0-1&&f.z<=s.z+.6&&Math.abs(f.x-s.x)<f.r+.12){best=f;bz=f.z;ty=0}
     for(const c of S.chests)if(c.z<bz&&c.z>=z0-1&&c.z<=s.z+.6&&Math.abs(c.x-s.x)<1.3){best=c;bz=c.z;ty=1}
-    for(const q of S.gates)if(!q.dead&&q.z<bz&&q.z>=z0&&q.z<=s.z){const h=q.s[s.x<0?0:1];if(h.op==='+'){best=h;bz=q.z;ty=2}}
+    for(const q of S.gates)if(!q.dead&&q.op==='+'&&q.z<bz&&q.z>=z0&&q.z<=s.z&&Math.abs(s.x-q.x)<=q.w){best=q;bz=q.z;ty=2}
     if(B&&B.z<bz&&B.z<=s.z+1&&Math.abs(B.x-s.x)<2.9*B.s){best=B;bz=B.z;ty=3}
     if(!best)continue;
     s.dead=1;best.hit=.09;HIT[ty===0?(best.k===2?'brute':'foe'):['','chest','gate','boss'][ty]].n++;
@@ -163,8 +191,10 @@ function step(dt){
   for(const c of S.rolls){c.z-=mv+3*dt;if(!c.dead&&c.z<.9&&c.z>-.6&&Math.abs(c.x-S.px)<w*.7+1.7){c.dead=1;lose(S.n*.22+1,c.x);if(S.over)return}}
   S.rolls=S.rolls.filter(c=>c.z>-8);
   for(const q of S.gates){
-    q.z-=mv;q.s[0].hit-=dt;q.s[1].hit-=dt;
-    if(q.z<=0&&!q.dead){q.dead=1;const h=q.s[S.px<0?0:1],o=S.n,v=h.op==='×'?o*h.v:h.op==='÷'?Math.ceil(o/h.v):o+h.v,d=Math.min(9999,v)-o;
+    q.z-=mv;q.hit-=dt;if(q.amp)q.x=q.x0+Math.sin(S.t*1.15+q.ph)*q.amp;
+    if(q.z<=0&&!q.dead){q.dead=1;if(Math.abs(S.px-q.x)>q.w)continue;q.used=1;
+      if(q.op==='rate'||q.op==='pow'){S[q.op]*=1+q.v/100;say((q.op==='rate'?'射速+':'威力+')+q.v+'%',S.px,3,GOLD,.8);puff('ring',S.px,.5,0,3,GOLD,.5);snd(520,.3,'triangle',.12,1040);continue}
+      const o=S.n,v=q.op==='×'?o*q.v:q.op==='÷'?Math.ceil(o/q.v):o+q.v,d=Math.min(9999,v)-o;
       if(d<0)lose(-d,S.px,true);else{S.n=o+d;say('+'+d,S.px,0,[1,1,1],1.2);burst(S.px,1,[.6,1,.95],16,1.5);puff('ring',S.px,.5,0,3,[.2,.9,.85],.5);snd(440,.2,'triangle',.1,880)}
       if(S.over)return}
   }
@@ -180,7 +210,7 @@ function bossStep(B,dt){
   B.slow-=dt;const k=B.slow>0?.75:1;B.t+=dt;B.hit-=dt;if(B.z>36)B.z-=30*dt;else if(B.t>22)B.z-=2.8*dt*k;B.x=Math.sin(B.t*.7)*2;
   if(B.z<=36){B.cd-=dt*k;B.add-=dt*k;const rage=B.hp<B.max*.35?1.35:1;
     if(B.cd<=0){
-      B.cd=(2.1-1.0*S.L/(S.L+60))/rage;const beam=B.kind===1||B.kind===3&&Math.random()<.4;
+      B.cd=S.K.boss/rage;const beam=B.kind===1||B.kind===3&&Math.random()<.4;
       if(beam){B.cd*=1.35;S.drops.push({x:S.px,t:-.1,beam:1});if(S.L>8)S.drops.push({x:clamp(S.px+(S.px>0?-3.4:3.4),-4,4),t:-.35,beam:1})}
       else{S.drops.push({x:S.px,t:0});if(S.L>5)S.drops.push({x:clamp(S.px+(Math.random()<.5?-3.1:3.1),-4.2,4.2),t:-.25})}}
     if(B.add<=0){B.add=B.kind===2?3.4:5;const n=B.kind===2?4:3;for(let i=0;i<n;i++)foe(B.x+R(-3,3),B.z-2+R(0,3),HP()*.11,B.kind>=2&&i===0&&S.L>3?3:S.L>20?i%2:0)}}
@@ -192,11 +222,12 @@ function fxStep(dt,mv=0){
 }
 function finish(){
   const L=S.L,first=S.won&&L===save.max;let o,st=0,extra='';
-  if(S.won){st=S.n>=S.want*.85?3:S.n>=S.want*.4?2:1;o=Math.round((30+10*L)*(first?1:.35)*(S.type==='补给'?1.3:1));setStar(L,st);
+  if(S.won){st=S.n>=S.want*.85?3:S.n>=S.want*.4?2:1;o=Math.round((30+10*L)*(first?1:.35)*(S.type==='补给'?1.3:1)*(.8+S.K.D*.05));setStar(L,st);
     if(first&&save.max<LEVELS){save.max++;const u=Object.values(WP).find(w=>w.lv===save.max&&w.lv>1);if(u)extra=`解锁新武器：${u.n}，${u.d}。`}}
-  else o=Math.round((30+10*L)*.2*clamp(S.dist/S.len,.15,1));
+  else{o=Math.round((30+10*L)*.2*clamp(S.dist/S.len,.15,1));save.fail=save.fail[0]===L?[L,save.fail[1]+1]:[L,1]}
+  if(S.won&&save.fail[0]===L)save.fail=[0,0];
   o+=Math.round(S.gold*(1+L*.12));save.oil+=o;store();if(ac&&!save.mute)for(let i=0;i<st;i++)setTimeout(()=>snd([660,830,990][i],.4,'triangle',.12),250+i*260);
-  panel(S.won?'第 '+L+' 关通过':'挑战失败',S.won?`剩余 ${S.n} 人，击倒 ${S.kills} 个敌人，获得 ${o} 金币。${extra}`:`走完 ${Math.round(clamp(S.dist/S.len,0,1)*100)}%，获得 ${o} 金币。升级队伍或换把武器再来。`,
+  panel(S.won?'第 '+L+' 关通过':'挑战失败',S.won?`剩余 ${S.n} 人，击倒 ${S.kills} 个敌人，获得 ${o} 金币。${extra}`:`走完 ${Math.round(clamp(S.dist/S.len,0,1)*100)}%，获得 ${o} 金币。${save.fail[1]>1?'战术支援已生效：下次敌人血量 -'+Math.min(24,save.fail[1]*6)+'%。':'升级队伍或换把武器再来。'}`,
     S.won&&L<LEVELS?['第 '+(L+1)+' 关',()=>play(L+1)]:['再来一次',()=>play(L)],st,'up');
 }
 
