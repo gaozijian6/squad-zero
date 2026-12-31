@@ -9,7 +9,7 @@ const GUNSVG={
 /* ================= 界面 ================= */
 let okFn=null,page=0,selL=1;
 const show=id=>{for(const v of['home','map','panel','perk'])$(v).hidden=v!==id;hud()};
-function home(){mode='home';S=null;selL=save.max;$('go').textContent='开始第 '+save.max+' 关';const T=tierOf(save.max);$('where').innerHTML=`${chapName(chap(save.max))}${typeOf(save.max)?'，'+typeOf(save.max):''}，难度 <b style="background:${T[2]}">${diffOf(save.max).toFixed(1)} ${T[1]}</b>`;show('home')}
+function home(){mode='home';S=null;selL=save.max;$('go').textContent='开始第 '+save.max+' 关';const T=tierOf(save.max);$('where').innerHTML=`${chapName(chap(save.max))}${typeOf(save.max)?'，'+typeOf(save.max):''}，${lanesOf(save.max)} 条路，难度 <b style="background:${T[2]}">${diffOf(save.max).toFixed(1)} ${T[1]}</b>`;show('home')}
 function openMap(c=chap(save.max)){
   if(mode!=='map')S=null;mode='map';page=clamp(c,0,LEVELS/PER-1);selL=page*PER+1;const a=page*PER+1;
   $('cn').textContent=chapName(page);$('cr').textContent=`第 ${a} 至 ${a+PER-1} 关，${page+1}/${LEVELS/PER} 章`;$('prev').disabled=!page;$('next').disabled=page===LEVELS/PER-1;
@@ -36,7 +36,7 @@ function hud(){
   const B=pl&&S.boss;$('bb').hidden=!B;if(B){$('bh').style.width=Math.max(0,B.hp/B.max*100)+'%';$('bn').textContent=(S.big?'大首领 ':'首领 ')+big(Math.max(0,B.hp))}
   $('skills').hidden=mode!=='play';$('gun').hidden=!pl;
   if(pl){const f=Math.floor(S.en),g=S.shield>0?100:Math.round(100-S.shT/(20*S.shCd)*100);$('sk1').style.setProperty('--p',f);$('sk1').classList.toggle('ok',f>=100);$('sk2').style.setProperty('--p',g);$('sk2').classList.toggle('ok',S.shT<=0);
-    const key=S.w+S.wl+S.gold;if(key!==gkey){gkey=key;$('gun').innerHTML=icon(S.w)+`<b>${WP[S.w].n}</b><i>${'●'.repeat(S.wl)+'○'.repeat(3-S.wl)}</i><b class="coin">${S.gold}</b>`}
+    const key=[S.w,S.wl,S.gold,S.leaked].join();if(key!==gkey){gkey=key;$('gun').innerHTML=icon(S.w)+`<b>${WP[S.w].n}</b><i>${'●'.repeat(S.wl)+'○'.repeat(3-S.wl)}</i><b class="coin">${S.gold}</b>${S.leaked?`<b class="leak">漏 ${S.leaked}</b>`:''}`}
     if(S.choose&&mode==='play'&&$('perk').hidden){$('cards').innerHTML=S.choose.map((p,i)=>`<button data-p="${i}"><b>${PERKS[p][0]}</b><span>${PERKS[p][1]}</span></button>`).join('');$('perk').hidden=false}}
   $('wav').style.display=save.mute?'none':'';$('mx').style.display=save.music?'none':'';$('mus').setAttribute('aria-pressed',save.music);
 }
@@ -51,8 +51,7 @@ $('prev').onclick=()=>openMap(page-1);$('next').onclick=()=>openMap(page+1);$('m
 $('nodes').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)play(+b.dataset.l)};
 $('pau').onclick=pause;$('sk1').onclick=useStrike;$('sk2').onclick=useShield;$('cards').onclick=e=>{const b=e.target.closest('button');if(b&&S?.choose){pickPerk(+b.dataset.p);$('perk').hidden=true}};$('mus').onclick=()=>{save.music=!save.music;unlock();store();hud()};$('snd').onclick=()=>{save.mute=!save.mute;unlock();store();hud()};
 $('ups').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.eq){save.eq=b.dataset.eq;store();unlock();snd(620,.1,'triangle',.1,800);drawUps();return}if(b.dataset.w){const k=b.dataset.w;save.oil-=wcost(k);save.wlv[k]=wlvOf(k)+1}else{const i=+b.id[1];save.oil-=cost(i);save.up[i]++}store();unlock();snd(500,.15,'triangle',.1,900);drawUps();hud()};
-const kset=(e,v)=>{if(/^(ArrowLeft|KeyA)$/.test(e.code))keys.l=v;else if(/^(ArrowRight|KeyD)$/.test(e.code))keys.r=v;else return;if(mode==='play')e.preventDefault()};
-addEventListener('keydown',e=>{kset(e,true);if(mode==='play'){if(S.choose&&/^Digit[1-3]$/.test(e.code)){pickPerk(+e.code[5]-1);$('perk').hidden=true}else if(e.code==='Space'||e.code==='KeyQ'){e.preventDefault();useStrike()}else if(e.code==='KeyE')useShield()}if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){if(mode==='play')pause();else if(mode==='pause')okFn()}});
-addEventListener('keyup',e=>kset(e,false));addEventListener('blur',()=>{keys.l=keys.r=false});
+const kset=e=>{const d=/^(ArrowLeft|KeyA)$/.test(e.code)?-1:/^(ArrowRight|KeyD)$/.test(e.code)?1:0;if(!d||mode!=='play')return;e.preventDefault();if(!e.repeat)stepLane(d)};
+addEventListener('keydown',e=>{kset(e);if(mode==='play'){if(S.choose&&/^Digit[1-3]$/.test(e.code)){pickPerk(+e.code[5]-1);$('perk').hidden=true}else if(e.code==='Space'||e.code==='KeyQ'){e.preventDefault();useStrike()}else if(e.code==='KeyE')useShield()}if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat){if(mode==='play')pause();else if(mode==='pause')okFn()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();ac?.suspend()}else ac?.resume()});
 
