@@ -18,7 +18,7 @@ function prog(v,f){
   gl.linkProgram(p);const u={};for(let i=0,n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS)||0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}return{p,u};
 }
 let PM,PS,PK,PQ,shTex,shFb,qVao,qBuf,atlas,empty;
-const SH=2048,Q={},CH='0123456789+−×÷%手枪机关霰弹火箭筒冰冻电弧升级空袭';
+const SH=2048,Q={},CH='0123456789+−×÷%手枪机关霰弹火箭筒冰冻电弧升级空袭射速威力';
 function init(){
   PM=prog(ROT+BEND+`uniform mat4 uVP,uL;out vec3 vN,vP,vW;out vec4 vC;out vec3 vS;out float vF;
 void main(){vec3 w=rt(aP*iS)+iP;vN=rt(aN/iS);vC=vec4(aC.rgb*iT.rgb,aC.a);vF=iT.a;vec4 s=uL*vec4(w,1.);vS=s.xyz*.5+.5;vW=w;vP=bend(w);gl_Position=uVP*vec4(vP,1.);}`,
@@ -204,16 +204,19 @@ function render(dt,t){
   gl.depthMask(true);
 }
 const big2=n=>String(Math.max(1,Math.ceil(n)));
-const TEAL=[.06,.72,.66],CORAL=[.95,.24,.26];
+const TEAL=[.06,.72,.66],CORAL=[.95,.24,.26],VIOLET=[.5,.34,.95];
+const twid=t=>[...t].reduce((a,k)=>a+(k>'⺀'?1.32:.86),0);
 function gateDraw(q,glass){
-  for(const i of[0,1]){const h=q.s[i],x=i?2.72:-2.72,good=h.op==='×'||h.op==='+'&&h.v>=0,c=good?TEAL:CORAL,l=c.map(v=>Math.min(1,v*.6+.5));
-    if(q.dead)continue;
-    if(glass){put('slab',x,1.95,q.z,2.4,h.hit>0?l:c,0,-3,0,0,1.75,.05);continue}
-    for(const s of[-1,1]){put('post',x+s*2.5,0,q.z,1,c);put('strip',x+s*2.3,2.0,q.z,.035,l,0,0,0,0,1.65,.1)}
-    put('slab',x,3.95,q.z,2.4,c,0,0,0,0,.17,.2);put('strip',x,3.76,q.z,2.25,l,0,0,0,0,.035,.1);put('strip',x,.2,q.z,2.25,l,0,0,0,0,.03,.1);
-    put('ball',x,4.12,q.z,.36,c,0,0,0,0,.36,.2);text(good?'+':'−',x,4.12,q.z-.35,.3,WH);
-    spr(-7,x,.045,q.z-.7,2.6,1.7,c,.32);
-    const s=h.op==='+'?(h.v<0?'−'+-h.v:'+'+h.v):h.op+h.v;text(s,x,2,q.z-.4,Math.min(1.12,4.1/s.length/1.02)*(1+Math.max(0,h.hit)*2.4),WH)}
+  if(q.dead&&(q.used||q.z<-3))return;
+  const x=q.x,w=q.w-.2,buff=q.op==='rate'||q.op==='pow',good=buff||q.op==='×'||q.op==='+'&&q.v>=0,c=buff?VIOLET:good?TEAL:CORAL,l=c.map(v=>Math.min(1,v*.6+.5));
+  if(glass){put('slab',x,1.95,q.z,w-.12,q.hit>0?l:c,0,-3,0,0,1.75,.05);return}
+  for(const s of[-1,1]){put('post',x+s*w,0,q.z,1,c);put('strip',x+s*(w-.2),2.0,q.z,.035,l,0,0,0,0,1.65,.1)}
+  put('slab',x,3.95,q.z,w-.1,c,0,0,0,0,.17,.2);put('strip',x,3.76,q.z,w-.25,l,0,0,0,0,.035,.1);put('strip',x,.2,q.z,w-.25,l,0,0,0,0,.03,.1);
+  put('ball',x,4.12,q.z,.36,c,0,0,0,0,.36,.2);text(good?'+':'−',x,4.12,q.z-.35,.3,WH);
+  spr(-7,x,.045,q.z-.7,w,1.7,c,.32);
+  if(q.amp){put('strip',q.x0,.05,q.z,q.amp+w,l,0,0,0,0,.025,.06);for(const s of[-1,1])put('ball',q.x0+s*(q.amp+w*.5),.12,q.z,.16,c)}   // 移动门的滑轨
+  const s=buff?(q.op==='rate'?'射速+':'威力+')+q.v+'%':q.op==='+'?(q.v<0?'−'+-q.v:'+'+q.v):q.op+q.v;
+  text(s,x,2,q.z-.4,Math.min(1.12,(w*1.5)/twid(s))*(1+Math.max(0,q.hit)*2.4),WH);
 }
 let prev=0;
 function loop(n){
@@ -233,4 +236,4 @@ function start(d){
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();pause()});cv.addEventListener('webglcontextrestored',()=>{init();size()});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>save);
 if(hot?.ready)hot.ready(start);else start(hot?.data);
-window.__game={pickPerk,useStrike,useShield,WP,SONG,playBar,jingle,get jEnd(){return jEnd},tris:()=>Object.fromEntries(Object.entries(MESH).map(([k,v])=>[k,v.length/30])),FIRE,get ac(){return ac},get kind(){return mkind},get S(){return S},get mode(){return mode},save,step,play,expUp,get save(){return save}};
+window.__game={diffOf,pickPerk,useStrike,useShield,WP,SONG,playBar,jingle,get jEnd(){return jEnd},tris:()=>Object.fromEntries(Object.entries(MESH).map(([k,v])=>[k,v.length/30])),FIRE,get ac(){return ac},get kind(){return mkind},get S(){return S},get mode(){return mode},save,step,play,expUp,get save(){return save}};
