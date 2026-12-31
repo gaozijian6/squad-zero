@@ -24,23 +24,23 @@ p{margin:0}
 <style>
 #c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #top{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;max-width:680px;margin:auto;pointer-events:none}
-.pill{background:var(--stone);border-radius:12px;padding:9px 14px;font-weight:800;white-space:nowrap;box-shadow:0 3px 0 var(--line)}
-#top button{pointer-events:auto;border-radius:12px;width:44px;padding:0;display:grid;place-items:center;flex:none;box-shadow:0 3px 0 var(--line)}
+.pill{background:var(--stone);border-radius:12px;padding:9px 14px;font-weight:800;white-space:nowrap;box-shadow:0 3px 0 #b9c4d2,0 6px 12px #1f273326}
+#top button{pointer-events:auto;border-radius:12px;width:44px;padding:0;display:grid;place-items:center;flex:none;box-shadow:0 3px 0 #b9c4d2,0 6px 12px #1f273326}
 svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .bar{flex:1;height:14px;border-radius:9px;background:#cfd6df;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--lamp)}
-#bb{position:fixed;top:70px;left:0;right:0;margin:auto;width:min(86vw,420px);text-align:center;font-weight:800}
-#bb .bar{height:18px;border:3px solid var(--ink);background:var(--ink)}#bb i{background:var(--coral)}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(#ffe27a,#ffb81f)}
+#bb{position:fixed;top:112px;left:0;right:0;margin:auto;width:min(86vw,420px);text-align:center;font-weight:800}
+#bn{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:13px;text-shadow:0 1px 2px #000}#bb .bar{height:22px;box-shadow:0 4px 10px #1f273340;border:3px solid var(--ink);background:var(--ink)}#bb i{background:linear-gradient(#ff7a5c,#d4322a)}
 .view{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:72px 16px 20px;overflow:auto}
 .view>div{width:100%;max-width:480px}
-.big{width:100%;min-height:60px;background:var(--main);color:#fff;border-radius:18px;font-weight:800;font-size:21px;box-shadow:0 5px 0 #1d58a8}
+.big{width:100%;min-height:60px;background:linear-gradient(#4b9bff,#2468d8);border-top:2px solid #a9d0ff;color:#fff;text-shadow:0 2px 0 #1b4a9c;border-radius:18px;font-weight:800;font-size:21px;box-shadow:0 5px 0 #1d58a8}
 .big:active{transform:translateY(3px);box-shadow:0 2px 0 #1d58a8}
 .sub{border-radius:16px;font-weight:800;min-height:52px;box-shadow:0 4px 0 var(--line);width:100%}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .card{background:var(--stone);border-radius:24px;padding:20px;box-shadow:0 6px 24px #1f27332e}
 .card .sub{background:#eaeef3}
 #home{justify-content:space-between;pointer-events:none}#home>div{pointer-events:auto}
-#home h1{font-size:clamp(52px,15vw,76px);text-align:center}
+#home h1{font-size:clamp(52px,15vw,76px);text-align:center;color:#2468d8;-webkit-text-stroke:8px #fff;paint-order:stroke fill;filter:drop-shadow(0 5px 0 #1b4a9c) drop-shadow(0 10px 14px #1f27333d)}
 #home p{text-align:center;font-weight:800}
 </style>
 <canvas id="c" aria-label="游戏画面"></canvas>
@@ -50,9 +50,28 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 <button id="pau" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
 <div id="bb" hidden><div class="bar"><i id="bh"></i></div><span id="bn"></span></div>
 
+<style>
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gun{width:46px;height:24px;flex:none;stroke:#1b2230;stroke-width:2;fill:#54637b}.gun .a{fill:#ff8a24}
+#gun{position:fixed;top:66px;left:0;right:0;margin:auto;width:fit-content;display:flex;gap:8px;align-items:center;background:#fffffff0;border-radius:14px;padding:4px 14px;box-shadow:0 3px 0 #b9c4d2;pointer-events:none}
+#gun i{font-style:normal;color:#e27a12;letter-spacing:1px}#gun .coin::before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;background:#ffc62e;border:2px solid #c98a00;margin:0 5px 0 6px;vertical-align:-2px}
+#skills{position:fixed;left:0;right:0;bottom:22px;max-width:680px;margin:auto;padding:0 18px;display:flex;justify-content:space-between;pointer-events:none}
+#skills button{pointer-events:auto;width:76px;height:76px;border-radius:50%;padding:6px;border:0;background:conic-gradient(var(--k) calc(var(--p)*1%),#c4cdd9 0);box-shadow:0 5px 0 #8a97a8,0 9px 16px #1f27333d;opacity:.92}
+#skills span{display:grid;place-items:center;align-content:center;width:100%;height:100%;border-radius:50%;background:#f6f8fb;font-weight:800;font-size:14px;line-height:1.2;color:#5a6676}
+#skills svg{width:28px;height:28px}#sk1{--k:#ff7a1c}#sk2{--k:#1fa9e6}
+#skills .ok{animation:pop 1s infinite}#skills .ok span{background:var(--k);color:#fff}#skills .ok svg{stroke:#fff}
+@keyframes pop{50%{transform:scale(1.07)}}
+#perk{background:#0f1a2c99;justify-content:center}#perk h2{color:#fff;font-size:34px;text-align:center;margin-bottom:16px}
+#cards{display:grid;gap:12px}#cards button{border-radius:18px;padding:14px 18px;text-align:left;box-shadow:0 6px 0 #9fb0c6;border-top:6px solid #ff8a24}
+#cards button:nth-child(2){border-color:#2f7fe6}#cards button:nth-child(3){border-color:#13a89a}#cards b{display:block;font-size:20px;font-weight:800}
+</style>
+<div id="gun" hidden></div>
+<div id="skills" hidden><button id="sk1" aria-label="空袭"><span><svg viewBox="0 0 24 24"><path d="M12 3c3 3 3 9 0 13-3-4-3-10 0-13zM9 13l-3 4 4-1M15 13l3 4-4-1M12 18v3"/></svg>空袭</span></button><button id="sk2" aria-label="护盾"><span><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>护盾</span></button></div>
+<section class="view" id="perk" hidden><div><h2>选择一项强化</h2><div id="cards"></div></div></section>
+
 <section class="view" id="home">
 <div><h1>Squad Zero</h1><p id="where"></p></div>
-<div><button class="big" id="go"></button><div class="two"><button class="sub" id="tomap">关卡地图</button><button class="sub" id="toup">升级队伍</button></div></div>
+<div><button class="big" id="go"></button><div class="two three"><button class="sub" id="tomap">关卡地图</button><button class="sub" id="toup">升级队伍</button><button class="sub" id="toarm">武器库</button></div></div>
 </section>
 
 <style>
@@ -63,7 +82,7 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 #mh button{font-size:26px;line-height:1}#mh button:disabled{opacity:.35}
 #nodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
 #nodes button{aspect-ratio:1/.92;border-radius:20px;padding:0;font-weight:800;font-size:22px;line-height:1.1;box-shadow:0 6px 0 var(--line);position:relative}
-#nodes button:active{transform:translateY(3px);box-shadow:0 3px 0 var(--line)}
+#nodes button:active{transform:translateY(3px);box-shadow:0 3px 0 #b9c4d2,0 6px 12px #1f273326}
 #nodes small{display:block;font-size:15px;color:#c98a00;min-height:18px;letter-spacing:1px}
 #nodes .boss{background:#ffd3ca;box-shadow:0 6px 0 #e59a8a}
 #nodes .now{background:var(--lamp);box-shadow:0 6px 0 #b98d00}
@@ -79,14 +98,16 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 
 <style>
 #card h2{font-size:38px}#card>p{margin:6px 0 12px}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#e4e9f0;border-radius:14px;padding:4px;margin-bottom:10px}#tabs button{background:none;border-radius:11px;font-weight:800}#tabs button[aria-pressed=true]{background:#fff;box-shadow:0 2px 4px #1f273326}
+.arm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}.arm>button:first-child{justify-content:flex-start!important}.arm.on>button:first-child{outline:3px solid var(--main)}#ups .lvl{font-size:13px;font-weight:800;padding:4px 10px;text-align:center;display:block;line-height:1.35;background:#ffe9a8}#ups .lvl:disabled{background:#eef1f5}
 #stars{font-size:40px;line-height:1.1;color:#e0a100;letter-spacing:6px}
 #ups{display:grid;gap:8px;margin-bottom:14px}
-#ups button{background:#f7f9fb;border-radius:14px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;box-shadow:0 3px 0 var(--line)}
+#ups button{background:#f7f9fb;border-radius:14px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;box-shadow:0 3px 0 #b9c4d2,0 6px 12px #1f273326}
 #ups button:disabled{color:#6d6a66;background:#eef1f5}
 #ups b{font-weight:800;display:block}#ups span{font-size:14px}
 </style>
 <section class="view" id="panel" hidden><div class="card" id="card">
-<div id="stars"></div><h2 id="ti"></h2><p id="tx"></p><div id="ups"></div>
+<div id="stars"></div><h2 id="ti"></h2><p id="tx"></p><div id="tabs"></div><div id="ups"></div>
 <button class="big" id="ok"></button><div class="two"><button class="sub" id="pmap">关卡地图</button><button class="sub" id="phome">主界面</button></div>
 </div></section>
 
@@ -94,6 +115,7 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/models.js"></script>
 <script src="js/engine.js"></script>
 </body>
 </html>
