@@ -9,12 +9,12 @@ const GUNSVG={
 /* ================= 界面 ================= */
 let okFn=null,page=0,selL=1;
 const show=id=>{for(const v of['home','map','panel','perk'])$(v).hidden=v!==id;hud()};
-function home(){mode='home';S=null;selL=save.max;$('go').textContent='开始第 '+save.max+' 关';$('where').textContent=chapName(chap(save.max))+'，共 '+LEVELS+' 关'+(typeOf(save.max)?'，本关：'+typeOf(save.max):'');show('home')}
+function home(){mode='home';S=null;selL=save.max;$('go').textContent='开始第 '+save.max+' 关';const T=tierOf(save.max);$('where').innerHTML=`${chapName(chap(save.max))}${typeOf(save.max)?'，'+typeOf(save.max):''}，难度 <b style="background:${T[2]}">${diffOf(save.max).toFixed(1)} ${T[1]}</b>`;show('home')}
 function openMap(c=chap(save.max)){
   if(mode!=='map')S=null;mode='map';page=clamp(c,0,LEVELS/PER-1);selL=page*PER+1;const a=page*PER+1;
   $('cn').textContent=chapName(page);$('cr').textContent=`第 ${a} 至 ${a+PER-1} 关，${page+1}/${LEVELS/PER} 章`;$('prev').disabled=!page;$('next').disabled=page===LEVELS/PER-1;
   $('nodes').innerHTML=Array.from({length:PER},(_,i)=>{const l=a+i,b=l%10===0,s=starOf(l);
-    return`<button data-l="${l}" class="${l===save.max?'now':b?'boss':''}" ${l>save.max?'disabled':''} aria-label="第 ${l} 关${s?'，'+s+' 星':''}">${l}<small>${s?'★'.repeat(s)+'☆'.repeat(3-s):typeOf(l)||(l>save.max?'未解锁':'☆☆☆')}</small></button>`}).join('');
+    return`<button data-l="${l}" style="--t:${tierOf(l)[2]}" class="${l===save.max?'now':b?'boss':''}" ${l>save.max?'disabled':''} aria-label="第 ${l} 关${s?'，'+s+' 星':''}，难度 ${diffOf(l).toFixed(1)}">${l}<u>${diffOf(l).toFixed(1)}</u><small>${s?'★'.repeat(s)+'☆'.repeat(3-s):typeOf(l)||(l>save.max?'未解锁':'☆☆☆')}</small></button>`}).join('');
   show('map');
 }
 function panel(ti,tx,ok,st,up){
