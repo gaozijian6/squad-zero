@@ -28,7 +28,7 @@ function hitSounds(dt){for(const k in HIT){const h=HIT[k];h.cd-=dt;if(h.n&&h.cd<
 // 旋律每个字符是一个八分音符：数字/字母 = 小调音阶级数（十六进制），- 延长，. 休止
 const SCALE=[0,2,3,5,7,8,10],MAJOR=[0,2,4,5,7,9,11];
 const SONG={
-  calm:{bpm:104,maj:1,ch:[0,3,0,4,5,3,4,0],mel:['4---7-9-','a---7---','9-7-4---','6---8---','9---7-5-','a-9-7---','8-6-4-6-','7-------']},
+  calm:{bpm:72,maj:1,ch:[0,5,3,4,0,2,3,0],mel:['4-----7-','9---7---','7---5---','6---4---','2-----4-','6---4---','5---3---','2-------']},
   run:{bpm:140,ch:[0,0,5,6,0,0,3,4,5,6,0,0,3,3,4,4],mel:['0--02-4-','7---4---','5--57-9-','8---6---','7--79-b-','b-a-9-7-','a--a7-5-','8---b---','c--c9-7-','a--a8-6-','9-7-4-7-','9-------','a-a.a-c-','c---a---','b-b.8-6-','b---8---']},
   boss:{bpm:156,ch:[0,0,5,4,0,0,3,4],mel:['0.0.2.0-','4-2-0---','5.5.7.5-','8-6-4---','7.7.9.7-','b-9-7---','a.a.c.a-','b-8-b---']}};
 function kit(c,dst,ns){
@@ -40,16 +40,13 @@ function kit(c,dst,ns){
   const horn=(f,t,len,v)=>{note(f,t,len,'sawtooth',v,1150,.035);note(f*1.004,t,len,'sawtooth',v*.8,950,.045);note(f,t,len,'triangle',v*.9,1400,.03)}; // 铜管：滤掉尖的高频
   return{note,drum,kick,wood,horn};
 }
-// 主界面：木琴 + 圆低音 + 轻打击，明快休闲
-function bright({note,drum,kick,wood,horn},hz,G,i,e,t0,root,kind,alt){
-  const lo=root>2?-1:0;
-  const m=G.mel[i];for(let k=0;k<8;k++){const h=m[k];if(h==='.'||h==='-')continue;let n=1;while(m[k+n]==='-')n++;const d=parseInt(h,16),t=t0+k*e;
-    {wood(hz(d,1),t,.15);note(hz(d,0),t,n*e*1.1,'triangle',.045,1500,.02)}}
-  {
-    for(const d of[0,2,4])note(hz(root+d,lo),t0,e*8.3,'triangle',.04,1000,.18);
-    for(const k of[0,3,4,6])note(hz(root+(k===6?4:0),lo-1),t0+k*e,e*1.5,'triangle',.17,600,.01);
-    for(const[k,d]of[[1,2],[2,4],[5,4],[7,2]])wood(hz(root+d,lo+1),t0+k*e,.035);
-    for(let k=0;k<8;k++)drum(t0+k*e,5200,'bandpass',k%2?.045:.02,.05);kick(t0,.16);kick(t0+4*e,.13);drum(t0+2*e,1900,'bandpass',.05,.06);drum(t0+6*e,1900,'bandpass',.05,.06);}
+// 大厅：轻音乐。只有柔和的铺底、慢琶音和很轻的主旋律，没有鼓
+function bright({note},hz,G,i,e,t0,root){
+  const lo=root>2?-1:0,soft=(f,t,len,v)=>{note(f,t,len,'sine',v,2600,.03);note(f*2,t,len*.5,'sine',v*.14,3000,.02)};
+  for(const d of[0,2,4,6])note(hz(root+d,lo),t0,e*9.5,'triangle',d===6?.012:.022,900,e*2.2);          // 缓缓淡入的和弦
+  note(hz(root,lo-1),t0,e*8.5,'sine',.045,400,.25);                                                    // 低音只托底
+  [0,4,2,7,4,2].forEach((d,k)=>soft(hz(root+d,lo+(k>2?1:0)),t0+(k*1.33)*e,1.5,.02));
+  const m=G.mel[i];for(let k=0;k<8;k++){const h=m[k];if(h==='.'||h==='-')continue;let n=1;while(m[k+n]==='-')n++;soft(hz(parseInt(h,16),0),t0+k*e,n*e*1.4+.5,.055)}
 }
 function playBar(c,dst,ns,t0,kind,bar,key){
   const K=kit(c,dst,ns);
@@ -109,7 +106,7 @@ function music(){
     v.buffer=b;w.gain.value=.22;mbus.rev=v;mbus.connect(v).connect(w).connect(ac.destination)} // 一点空间混响，听起来不那么干
   if(jbus&&(!save.music||mode==='play'&&!S.over))jbus.gain.setTargetAtTime(0,ac.currentTime,.06); // 关音乐或马上开下一关时收掉短曲
   if(jEnd&&(mode==='play'&&!S.over)){jEnd=0;mt=0}
-  mbus.gain.setTargetAtTime(!save.music||ac.currentTime<jEnd-.05?0:mode==='pause'?.28:.85,ac.currentTime,.12);
+  mbus.gain.setTargetAtTime(!save.music||ac.currentTime<jEnd-.05?0:mode==='pause'?.28:mode==='play'?.85:.7,ac.currentTime,.12);
   if(!save.music){mt=0;return}
   const k=S&&(mode==='play'||mode==='pause')?(S.boss?'boss':'run'):'calm',L=S?S.L:selL;
   if(mt<ac.currentTime){mt=ac.currentTime+.06;if(!mkind)mbar=0}
