@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Squad Zero</title>
-<meta name="claude:search" content="Squad Zero：一款原创的 3D 跑酷射击闯关小游戏，共 1000 关。玩家带一队蓝色基础小人在简洁的白色场景中前进，左右拖动穿过加减乘除门壮大队伍，自动开火击退红色敌人，关底对战首领。有主界面、关卡地图、星级、金币升级和背景音乐。3D squad runner shooter, number gates, crowd shooter, 1000 levels, casual mobile style game.">
+<link rel="icon" href="data:,">
+<meta name="claude:search" content="Squad Zero：一款原创的 3D 守桥射击闯关小游戏，共 1000 关。玩家带一队蓝色基础小人在桥上驻守，左右拖动对准加减乘除门壮大队伍，自动开火击退红色敌人，关底对战首领。有主界面、关卡地图、星级、金币升级和背景音乐。3D bridge defense shooter, number gates, crowd shooter, 1000 levels, casual mobile style game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Noto+Sans+SC:wght@500;800&display=swap">
 <style>
@@ -39,13 +40,19 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .card{background:var(--stone);border-radius:24px;padding:20px;box-shadow:0 6px 24px #1f27332e}
 .card .sub{background:#eaeef3}
+#drill,#debug{margin-bottom:0;background:#363064;color:white;box-shadow:0 4px 0 #201b46;min-height:44px}
+#opponents{display:grid;gap:10px;margin:18px 0}
+#opponents button{display:flex;align-items:center;gap:12px;padding:13px;border-radius:14px;text-align:left;background:#eef3fa}
+#opponents i{width:12px;height:34px;border-radius:8px}
+#opponents span{display:block;font-size:13px;font-weight:500;color:#445570;margin-top:4px}
 #home{justify-content:space-between;pointer-events:none}#home>div{pointer-events:auto}
+#lobbySound{display:block;margin:12px auto 0;padding:8px 16px;border-radius:20px;background:#203860eb;color:white;font-size:14px;font-weight:700}
 #home h1{font-size:clamp(52px,15vw,76px);text-align:center;color:#2468d8;-webkit-text-stroke:8px #fff;paint-order:stroke fill;filter:drop-shadow(0 5px 0 #1b4a9c) drop-shadow(0 10px 14px #1f27333d)}
 #home p{text-align:center;font-weight:800;margin-top:6px}#home p b{color:#fff;border-radius:9px;padding:2px 9px}
 </style>
 <canvas id="c" aria-label="游戏画面"></canvas>
 <div id="top"><span class="pill" id="lv"></span><div class="bar" id="pb"><i id="pg"></i></div><span style="flex:1" id="sp"></span>
-<button id="mus" aria-label="音乐开关"><svg viewBox="0 0 24 24"><circle cx="7" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M10 18V6l10-2v12"/><path id="mx" d="M3 3l18 18" stroke="#d8432f"/></svg></button>
+<button id="mus" aria-label="大厅、开战和结算音乐开关"><svg viewBox="0 0 24 24"><circle cx="7" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M10 18V6l10-2v12"/><path id="mx" d="M3 3l18 18" stroke="#d8432f"/></svg></button>
 <button id="snd" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wav" d="M17 8q3 4 0 8"/></svg></button>
 <button id="pau" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
 <div id="bb" hidden><div class="bar"><i id="bh"></i></div><span id="bn"></span></div>
@@ -53,26 +60,27 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 <style>
 .three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .gun{width:46px;height:24px;flex:none;stroke:#1b2230;stroke-width:2;fill:#54637b}.gun .a{fill:#ff8a24}
-#gun{position:fixed;top:66px;left:0;right:0;margin:auto;width:fit-content;display:flex;gap:8px;align-items:center;background:#fffffff0;border-radius:14px;padding:4px 14px;box-shadow:0 3px 0 #b9c4d2;pointer-events:none}
+#gun{position:fixed;bottom:calc(23px + env(safe-area-inset-bottom));left:0;right:0;margin:auto;width:fit-content;display:flex;gap:8px;align-items:center;background:#fffffff0;border-radius:14px;padding:4px 14px;box-shadow:0 3px 0 #b9c4d2;pointer-events:none}
 #gun i{font-style:normal;color:#e27a12;letter-spacing:1px}#gun .coin::before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;background:#ffc62e;border:2px solid #c98a00;margin:0 5px 0 6px;vertical-align:-2px}
-#gun .leak{color:#d4322a}
-#skills{position:fixed;left:0;right:0;bottom:22px;max-width:680px;margin:auto;padding:0 18px;display:flex;justify-content:space-between;pointer-events:none}
-#skills button{pointer-events:auto;width:76px;height:76px;border-radius:50%;padding:6px;border:0;background:conic-gradient(var(--k) calc(var(--p)*1%),#c4cdd9 0);box-shadow:0 5px 0 #8a97a8,0 9px 16px #1f27333d;opacity:.92}
-#skills span{display:grid;place-items:center;align-content:center;width:100%;height:100%;border-radius:50%;background:#f6f8fb;font-weight:800;font-size:14px;line-height:1.2;color:#5a6676}
-#skills svg{width:28px;height:28px}#sk1{--k:#ff7a1c}#sk2{--k:#1fa9e6}
-#skills .ok{animation:pop 1s infinite}#skills .ok span{background:var(--k);color:#fff}#skills .ok svg{stroke:#fff}
-@keyframes pop{50%{transform:scale(1.07)}}
-#perk{background:#0f1a2c99;justify-content:center}#perk h2{color:#fff;font-size:34px;text-align:center;margin-bottom:16px}
-#cards{display:grid;gap:12px}#cards button{border-radius:18px;padding:14px 18px;text-align:left;box-shadow:0 6px 0 #9fb0c6;border-top:6px solid #ff8a24}
-#cards button:nth-child(2){border-color:#2f7fe6}#cards button:nth-child(3){border-color:#13a89a}#cards b{display:block;font-size:20px;font-weight:800}
+#gun .hits{color:#d4322a}
+@media(max-width:510px){
+  #gun{max-width:calc(100vw - 32px);padding:5px 8px;gap:5px;font-size:12px;flex-wrap:wrap;justify-content:center}
+  #gun .gun{width:30px;height:18px}
+  #gun .coin::before{margin:0 3px 0 0;width:10px;height:10px}
+  #gun .hits{flex-basis:100%;text-align:center}
+}
+#bonus{position:fixed;top:68px;left:50%;transform:translateX(-50%);padding:7px 13px;background:#142d47eb;color:#bcffe4;border-radius:18px;font-size:13px;font-weight:800;white-space:nowrap;pointer-events:none}
 </style>
 <div id="gun" hidden></div>
-<div id="skills" hidden><button id="sk1" aria-label="空袭"><span><svg viewBox="0 0 24 24"><path d="M12 3c3 3 3 9 0 13-3-4-3-10 0-13zM9 13l-3 4 4-1M15 13l3 4-4-1M12 18v3"/></svg>空袭</span></button><button id="sk2" aria-label="护盾"><span><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/></svg>护盾</span></button></div>
-<section class="view" id="perk" hidden><div><h2>选择一项强化</h2><div id="cards"></div></div></section>
+<div id="bonus" role="status" hidden></div>
 
+<section class="view" id="practice" hidden><div class="card">
+<h2>首领练习</h2><p>直接挑战首领，不消耗金币，不影响关卡进度。</p>
+<div id="opponents"></div><button class="sub" id="backHome">返回主界面</button>
+</div></section>
 <section class="view" id="home">
-<div><h1>Squad Zero</h1><p id="where"></p></div>
-<div><button class="big" id="go"></button><div class="two three"><button class="sub" id="tomap">关卡地图</button><button class="sub" id="toup">升级队伍</button><button class="sub" id="toarm">武器库</button></div></div>
+<div><h1>Squad Zero</h1><p id="where"></p><button id="lobbySound" hidden>♫ 轻触播放大厅音乐</button></div>
+<div><div class="two" style="margin:0 0 14px"><button class="sub" id="drill">首领练习</button><button class="sub" id="debug">调试</button></div><button class="big" id="go"></button><div class="two three"><button class="sub" id="tomap">关卡地图</button><button class="sub" id="toup">升级队伍</button><button class="sub" id="toarm">武器库</button></div></div>
 </section>
 
 <style>
@@ -113,11 +121,34 @@ svg{width:22px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round
 <button class="big" id="ok"></button><div class="two"><button class="sub" id="pmap">关卡地图</button><button class="sub" id="phome">主界面</button></div>
 </div></section>
 
+<style>
+#lab{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:12px 12px max(12px,env(safe-area-inset-bottom));align-items:center;color:#162d51}
+#lab>div{width:min(100%,490px);text-align:center}
+#lab button{border-radius:12px;font-weight:800;pointer-events:auto;padding:0 10px;font-size:14px;box-shadow:0 3px 0 #12254923}
+#lab button[aria-pressed=true],#lab #again{background:#2468d8;color:white}
+#labTabs,#labHead,#labActions{display:flex;gap:6px}
+#labTabs,#labTabs button,#labActions button{flex:1}
+#labTitle{margin-top:12px;font-size:24px;font-weight:800;display:block;color:#fff;text-shadow:0 2px 5px #192946}
+#labHint{display:inline-block;background:#20385bda;color:#fff;padding:4px 14px;border-radius:15px;font-size:13px}
+#labDock{background:#e9f1fff5;border:2px solid #fff;border-radius:20px;box-shadow:0 7px 22px #09275338;padding:10px;pointer-events:auto}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px;max-height:min(19vh,151px);overflow:auto;padding:1px 2px 5px;touch-action:pan-y}
+#labActions button{padding:0 3px}
+@media(max-width:360px){#lab button{font-size:12px;padding:0 5px}}
+@media(max-height:530px){#lab{flex-direction:row;align-items:flex-start}#lab>div{width:42%}#labHead,#labTabs{flex-wrap:wrap}#lab button{font-size:12px;padding:0 4px}#choices{max-height:40vh}}
+</style>
+<section hidden id="lab">
+<div><div id="labHead"><button id="labBack">‹ 返回</button><div id="labTabs"><button data-page="model">模型展示</button><button data-page="sound">枪声试听</button><button data-page="impact">炮弹落地</button></div></div>
+<strong id="labTitle"></strong><span id="labHint"></span></div>
+<div id="labDock"><div id="labActions"><button id="spin"></button><button id="resetAngle">回到正面</button><button id="again"></button><button id="repeat">循环</button><button id="slow">慢放</button><button id="labMute"></button></div><div id="choices"></div></div>
+</section>
 <script src="js/data.js"></script>
+<script src="js/shot.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/models.js"></script>
+<script src="js/fortress.js"></script>
+<script src="js/lab.js"></script>
 <script src="js/engine.js"></script>
 </body>
 </html>

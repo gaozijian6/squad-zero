@@ -1,7 +1,7 @@
 const $=i=>document.getElementById(i),TAU=Math.PI*2;
 const R=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-const LANE=5,FAR=88,SPEED=9.5,GAP=27,LEVELS=1000,PER=20;
+const FAR=34,SPEED=6.4,INTRO=.38,ENTRY=17,GAP=27,LEVELS=1000,PER=20;
 const KEY='lantern-march-v2';
 
 /* ================= 场景配色：基础版统一用朴素白，每章只换路沿的点缀色 ================= */
@@ -22,21 +22,24 @@ function setStar(l,n){const a=save.stars.padEnd(l,'0').split('');a[l-1]=Math.max
 
 
 /* ================= 武器 =================
-   lv 解锁关卡；dps 总伤害倍率；bps 子弹数量倍率（决定打门涨得多快）；pel 一次几颗；range 射程；splash 爆炸半径 */
+   lv 解锁关卡；dps 总伤害倍率；bps 子弹数量倍率；pel 一次几颗；range 射程；splash 爆炸半径 */
 const WP={
-  pistol:{n:'手枪',lv:1,dps:1,bps:1,c:[1,.62,.12],d:'均衡可靠'},
-  mg:{n:'机关枪',lv:1,dps:1.2,bps:1.8,c:[1,.8,.2],d:'子弹最多，打门涨得最快'},
-  shotgun:{n:'霰弹枪',lv:3,dps:1.75,bps:1.5,pel:3,range:36,c:[1,.42,.16],d:'近距离扇形爆发'},
-  rocket:{n:'火箭筒',lv:6,dps:.85,bps:.4,splash:2.6,c:[1,.4,.1],d:'爆炸波及一片'},
-  frost:{n:'冰冻枪',lv:12,dps:1,bps:1.1,slow:1,c:[.35,.85,1],d:'命中后大幅减速'},
-  arc:{n:'电弧枪',lv:20,dps:.95,bps:.9,chain:2,c:[.72,.5,1],d:'闪电跳向附近敌人'}};
+  pistol:{punch:1,n:'手枪',lv:1,dps:1,bps:1,c:[1,.62,.12],d:'均衡可靠'},
+  mg:{punch:1,n:'机关枪',lv:1,dps:1.2,bps:1.8,c:[1,.8,.2],d:'高速连射，快速破舱'},
+  shotgun:{punch:1,n:'霰弹枪',lv:3,dps:1.75,bps:1.5,pel:3,range:15,c:[1,.42,.16],d:'近距离直线三连击'},
+  flame:{punch:1,n:'喷火器',lv:2,dps:1.55,bps:2.4,range:10,c:[1,.32,.03],d:'近距离喷射，持续灼烧'},
+  grenade:{punch:4,n:'榴弹炮',lv:4,dps:.92,bps:.55,range:17,c:[1,.65,.1],d:'抛射榴弹，落点群伤'},
+  rail:{punch:5,n:'磁轨炮',lv:8,dps:1.45,bps:.65,c:[.36,1,.85],d:'高速穿透同一直线的敌人'},
+  rocket:{punch:6,n:'火箭筒',lv:6,dps:.85,bps:.4,splash:2.6,c:[1,.4,.1],d:'爆炸波及一片'},
+  frost:{punch:2,n:'冰冻枪',lv:12,dps:1,bps:1.1,slow:1,c:[.35,.85,1],d:'命中后大幅减速'},
+  arc:{punch:3,n:'电弧枪',lv:20,dps:.95,bps:.9,chain:2,c:[.72,.5,1],d:'闪电跳向附近敌人'}};
 const wlvOf=k=>save.wlv[k]||0,wcost=k=>Math.round(45*Math.pow(1.45,wlvOf(k)));
 const typeOf=l=>l%10===0?'大首领':l%10===5?'怪潮':l%10===7?'补给':'';
-/* 中途三选一强化 */
+/* 自动强化 */
 const PERKS=[
-  ['连发弹匣','射速 +20%',()=>S.rate*=1.2],['重型弹头','威力 +25%',()=>S.pow*=1.25],['增援抵达','人数 +30%，至少 6 人',()=>S.n+=Math.max(6,Math.round(S.n*.3))],
-  ['弱点打击','20% 几率造成 2.5 倍伤害',()=>S.crit=.2],['连锁爆裂','击倒敌人时引发小爆炸',()=>S.burst=1],['破门专家','每颗子弹打门 +2',()=>S.gp=2],
-  ['备用护盾','护盾冷却减半',()=>{S.shCd=.5;S.shT=0}],['空袭频道','空袭充能快 60%',()=>S.enK=1.6],['战地医疗','所有人员损失 -30%',()=>S.armor=.7],['武器改装','当前武器升 1 级',()=>S.wl=Math.min(3,S.wl+1)]];
+  ['连发弹匣','射速 +20%',()=>S.rate*=1.2],['重型弹头','威力 +25%',()=>S.pow*=1.25],['增援抵达','人数 +30%，至少 6 人',()=>S.n=Math.min(9999,S.n+Math.max(6,Math.round(S.n*.3)))],
+  ['弱点打击','20% 几率造成 2.5 倍伤害',()=>S.crit=.2],['连锁爆裂','击倒敌人时引发小爆炸',()=>S.burst=1],['紧急增援','增加 5 名士兵',()=>S.n=Math.min(9999,S.n+5)],
+  ['破舱弹头','每发额外扣 1 点',()=>S.punch++],['重装支援','三名重炮兵入队',()=>joinTeam('rocket')],['战地医疗','所有人员损失 -30%',()=>S.armor=.7],['武器改装','当前武器升 1 级',()=>S.wl=Math.min(3,S.wl+1)]];
 
 /* ================= 难度系数 =================
    D(L) = [1 + 9·ln(1 + L/25)/ln 41] × 波形，范围 1～10
@@ -52,7 +55,7 @@ const knobs=L=>{const D=diffOf(L);return{D,
   dense:1+.055*D,              // 敌人数量
   risk:.18+.055*D,             // 出现"带陷阱的门"的概率
   mix:.12+.075*D,              // 出现复合敌阵的概率
-  speed:9+.13*D,               // 前进速度
+  speed:SPEED,               // 前进速度
   boss:2.25-.115*D}};          // 首领出招间隔（秒）
 /* 逐关微调：1000 关都由"普通玩家"选路机器人实测过，使通关率贴合难度系数。
    每关一个字符：布局编号（0～2）× 血量倍率（12 档，0.55～1.65） */

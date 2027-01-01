@@ -5,25 +5,148 @@ function snd(f,t=.08,type='triangle',v=.08,to=f){
   o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(Math.max(30,to),n+t);
   a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(a).connect(out);o.start(n);o.stop(n+t);
 }
-function hiss(t,v,f,type='bandpass'){ // 短噪声，做敲击的质感
-  if(save.mute||!ac)return;const b=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain(),n=ac.currentTime;
+function hiss(t,v,f,type='bandpass',n=ac?.currentTime){ // 短噪声，做敲击的质感
+  if(save.mute||!ac)return;const b=ac.createBufferSource(),q=ac.createBiquadFilter(),a=ac.createGain();
   b.buffer=noise;q.type=type;q.frequency.value=f;a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.001,n+t);b.connect(q).connect(a).connect(out);b.start(n,Math.random()*.5,t);
 }
+let shotBuffer;
+function loadShot(ctx){
+  const bytes=Uint8Array.from(atob(SHOT_PCM),c=>c.charCodeAt(0));
+  const pcm=new DataView(bytes.buffer),buffer=ctx.createBuffer(1,bytes.length/2,22050);
+  const samples=buffer.getChannelData(0);
+  for(let i=0;i<samples.length;i++)samples[i]=pcm.getInt16(i*2,true)/32768;
+  return buffer;
+}
+// Lower automatic fire briefly so pickup and ability cues cut through.
+let duckUntil=0;
+function cue(kind){
+  if(!ac||save.mute)return;
+  duckUntil=ac.currentTime+.21;
+  switch(kind){
+    case 'break':
+      hiss(.13,.055,1400);snd(460,.12,'sine',.036,630);break;
+    case 'power':
+      snd(275,.22,'sine',.108,550);snd(550,.24,'sine',.055,825);break;
+    case 'crate':
+      hiss(.11,.07,920);snd(340,.27,'triangle',.16,1380);break;
+    case 'gate':
+      snd(330,.21,'sine',.095,495);snd(660,.18,'sine',.046,825);break;
+  }
+}
+// One short report per firing group. Keep continuous fire and explosions independent.
+function thump(hz,end,level,duration,t=ac.currentTime){
+  const o=ac.createOscillator(),a=ac.createGain();
+  o.frequency.setValueAtTime(hz,t);
+  o.frequency.exponentialRampToValueAtTime(end,t+duration*.72);
+  a.gain.setValueAtTime(0,t);
+  a.gain.linearRampToValueAtTime(level,t+.004);
+  a.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  o.connect(a).connect(out);o.start(t);o.stop(t+duration);
+}
+// One audio clock per equipped weapon. Look ahead one frame to keep
+// transients on the audio timeline even when rendering times fluctuate.
+function gunSound(w,x=0,count=1,channel=w,period=1/(4*WP[w].bps)){
+  if(!ac||save.mute)return;
+  const now=ac.currentTime,clocks=S.reports??={};
+  const beat=period/Math.min(S.rate,RCAP);
+  const clock=clocks[channel]??={next:now,beat};
+  if(clock.beat!==beat){
+    clock.next+=beat-clock.beat;
+    clock.beat=beat;
+  }
+  if(clock.next>now+.04)return;
+  const t=Math.max(now,clock.next);
+  clock.next=t+beat;
+  const density=Math.min(1,Math.log2(count)/4);
+  const level=(t<duckUntil?.48:1)/Math.sqrt(1+.38*(Object.keys(clocks).filter(k=>clocks[k].next>now).length-1));
+  if(w==='flame'){
+    const source=ac.createBufferSource(),filter=ac.createBiquadFilter(),gain=ac.createGain();
+    source.buffer=noise;filter.type='lowpass';filter.frequency.value=820;
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.096*level,t+.06);
+    gain.gain.linearRampToValueAtTime(0,t+.26);
+    source.connect(filter).connect(gain).connect(out);source.start(t,Math.random()*.55,.26);
+    return;
+  }
+  const heavy=w==='grenade'||w==='rocket',rail=w==='rail';
+  if(heavy){
+    thump(channel==='armor'?154:205,62,.092*level,.16,t);
+    hiss(.18,.084*level,600,'lowpass',t);return;
+  }
+  const when=t;
+  const src=ac.createBufferSource(),vol=ac.createGain(),eq=ac.createBiquadFilter();
+  eq.type='peaking';eq.frequency.value=1810;eq.Q.value=1.35;eq.gain.value=-5;
+  src.buffer=shotBuffer??=loadShot(ac);
+  const pitch=rail?.88:w==='shotgun'?.82:w==='mg'?1.07:1;
+  src.playbackRate.value=pitch;
+  const peak=(rail?.37:.32)*level*(.83+.12*density);
+  vol.gain.setValueAtTime(peak,when);
+  vol.gain.setValueAtTime(peak,when+.029);
+  vol.gain.exponentialRampToValueAtTime(.0001,when+(rail?.22:.16)+.026*density);
+  src.connect(eq).connect(vol);
+  if(ac.createStereoPanner){
+    const pan=ac.createStereoPanner();
+    pan.pan.value=Math.max(-.48,Math.min(.48,x*.17+Math.sin(t*beat*12)*density*.23));
+    vol.connect(pan).connect(out);
+  }else vol.connect(out);
+  src.start(when);src.stop(when+.24);
+  thump(rail?200:168,69,.156*peak,.105,when);
+}
 const unlock=()=>{try{
-  if(!ac){ac=new AudioContext();out=ac.createDynamicsCompressor();const m=ac.createGain();m.gain.value=1.5;out.connect(m).connect(ac.destination);
+  if(!ac){ac=new AudioContext();
+    ac.onstatechange=()=>{
+      syncLobbySound();
+      if(ac.state==='running')music();
+    };
+    out=ac.createDynamicsCompressor();const m=ac.createGain();m.gain.value=1.5;out.connect(m).connect(ac.destination);
     noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}};
-addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);
-// 命中音：同一瞬间的多次命中合成一声（更响），排队的不会丢
-const HIT={foe:{n:0,cd:0},brute:{n:0,cd:0},chest:{n:0,cd:0},boss:{n:0,cd:0},gate:{n:0,cd:0,v:0}};
-const HS={
-  foe:v=>{hiss(.05,.16*v,1500);snd(R(330,390),.07,'sine',.11*v,170)},
-  brute:v=>{hiss(.04,.12*v,4200);snd(R(900,1000),.08,'triangle',.08*v,620)},
-  chest:v=>{hiss(.04,.16*v,900);snd(R(230,260),.07,'square',.06*v,150)},
-  boss:v=>{hiss(.07,.2*v,600);snd(R(200,230),.1,'sawtooth',.07*v,95)},
-  gate:v=>{const g=HIT.gate.v,f=g<0?clamp(420+g*3,240,420):clamp(620+g*5,620,1250);snd(f,.07,'triangle',.12*v,f*1.12);hiss(.02,.06*v,5000)}};
-function hitSounds(dt){for(const k in HIT){const h=HIT[k];h.cd-=dt;if(h.n&&h.cd<=0){HS[k](Math.min(1.5,.75+h.n*.09));h.n=0;h.cd=.05}}}
-
+// The music button handles its own click so the first tap cannot unlock and mute at once.
+function unlockFromInput(e){
+  if(e.target?.closest?.('#mus,#lobbySound'))return;
+  if(!ac||ac.state!=='running')unlock();
+}
+addEventListener('pointerdown',unlockFromInput);
+addEventListener('pointerup',unlockFromInput);
+addEventListener('keydown',unlockFromInput);
+// Group simultaneous hits into a single soft confirmation. Never queue a drumroll.
+const HIT={foe:{n:0},brute:{n:0},chest:{n:0},boss:{n:0}};
+function hitSounds(dt){
+  S.hitWait=Math.max(0,(S.hitWait||0)-dt);
+  const kind=HIT.boss.n?'boss':HIT.brute.n?'brute':HIT.foe.n?'foe':HIT.chest.n?'chest':null;
+  if(!kind)return;
+  for(const h of Object.values(HIT))h.n=0;
+  const enemy=kind!=='chest';
+  if(save.mute||!ac||(S.hitWait&&(!enemy||S.lastEnemyHit)))return;
+  S.lastEnemyHit=enemy;
+  S.hitWait=enemy?.11:.17;
+  if(enemy){
+    const heavy=kind==='boss'||kind==='brute';
+    thump(heavy?225:310,heavy?88:124,heavy?.10:.084,.084);
+    hiss(.078,.13,heavy?940:1280);
+  }else{
+    thump(260,162,.044,.065);
+    hiss(.055,.064,820);
+  }
+}
+// Independent from the smaller blasts so a nearby grenade cannot suppress the tank.
+function tankBlastSound(){
+  if(!ac||save.mute)return;
+  const t=ac.currentTime;
+  duckUntil=t+.27;
+  thump(181,39,.225,.52,t);
+  thump(103,34,.123,.73,t+.068);
+  hiss(.155,.19,1780,'bandpass',t);
+  hiss(.57,.57,1050,'lowpass',t+.014);
+  hiss(.93,.47,435,'lowpass',t+.073);
+  for(let j=0;j<6;j++)hiss(.083,.043,990+170*j,'bandpass',t+.124+j*.069);
+}
+function explosionSound(){
+  if(!ac||save.mute||ac.currentTime<(S.boomUntil||0))return;
+  S.boomUntil=ac.currentTime+.24;
+  thump(146,43,.11,.245);
+  hiss(.28,.135,930,'lowpass');
+}
 /* ================= 背景音乐：代码作曲，按小节排演奏 ================= */
 // 旋律每个字符是一个八分音符：数字/字母 = 小调音阶级数（十六进制），- 延长，. 休止
 const SCALE=[0,2,3,5,7,8,10],MAJOR=[0,2,4,5,7,9,11];
@@ -92,23 +215,60 @@ function jingle(c,dst,ns,t0,win){
   for(const k of[0,4,7])note(hz(0,-2),t0+k*e,.8,'sine',.24,300,.004);
   return 3.4;
 }
-let mbus,mt=0,mbar=0,mkind='',jEnd=0,jbus;
+// Dry music, reverb and result cues share one output, independent of effects.
+let musicOut,mbus,mt=0,mbar=0,mkind='',jEnd=0,jbus;
 // 结局音乐：背景音乐立刻淡出，短曲放完再接回主界面音乐
+function initMusicOutput(){
+  if(!musicOut){musicOut=ac.createGain();musicOut.connect(ac.destination)}
+  if(!mbus){mbus=ac.createGain();mbus.gain.value=0;mbus.connect(musicOut);
+    const v=ac.createConvolver(),w=ac.createGain(),n=Math.floor(ac.sampleRate*1.1),b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let y=0;for(let i=0;i<n;i++){y+=((Math.random()*2-1)-y)*.35;d[i]=y*Math.pow(1-i/n,3)}}
+    v.buffer=b;w.gain.value=.22;mbus.rev=v;mbus.connect(v).connect(w).connect(musicOut)} // 一点空间混响，听起来不那么干
+}
+// A single pickup into the first volley, never scheduled by the music loop.
+function openingCue(ctx,dest,at){
+  const {note}=kit(ctx,dest,null);
+  for(const [offset,hz,span] of [[0,329.63,.21],[.105,493.88,.22],[.215,587.33,.23],[.36,739.99,.49]]){
+    note(hz,at+offset,span,'triangle',.089,1950,.014);
+    note(hz/2,at+offset,span+.05,'sine',.064,960,.018);
+  }
+  for(const f of [146.83,220,293.66])note(f,at+.36,.53,'triangle',.043,1050,.032);
+}
+function battleStart(){
+  unlock();silenceMusic();
+  if(!ac||!save.music)return;
+  const start=ac.currentTime+.025;
+  openingCue(ac,ac.destination,start);
+  duckUntil=start+.8;
+}
 function ending(win){
-  if(!save.music||!ac||ac.state!=='running'||!mbus){win?snd(400,.8,'triangle',.12,1200):snd(300,.8,'triangle',.12,90);return}
-  if(!jbus){jbus=ac.createGain();jbus.gain.value=.85;jbus.connect(ac.destination);jbus.connect(mbus.rev)}
-  const t=ac.currentTime+.05;mbus.gain.cancelScheduledValues(t);mbus.gain.setTargetAtTime(0,t,.05);jEnd=t+jingle(ac,jbus,noise,t,win);mt=jEnd;mkind='';jbus.gain.cancelScheduledValues(t);jbus.gain.setValueAtTime(.85,t);
+  if(!save.music||!ac||ac.state!=='running'){win?snd(400,.8,'triangle',.12,1200):snd(300,.8,'triangle',.12,90);return}
+  initMusicOutput();
+  if(!jbus){jbus=ac.createGain();jbus.connect(musicOut);jbus.connect(mbus.rev)}
+  const t=ac.currentTime;
+  // Reopen the output for the result cue only, even before the panel appears.
+  for(const [bus,level] of [[mbus,0],[musicOut,1],[jbus,.85]]){
+    bus.gain.cancelScheduledValues(t);
+    bus.gain.setValueAtTime(level,t);
+  }
+  jEnd=t+jingle(ac,jbus,noise,t,win);
+  mt=jEnd;mkind='';
+}
+function silenceMusic(){
+  if(musicOut){
+    const g=musicOut.gain,t=ac.currentTime;
+    g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+.025);
+  }
+  mt=0;mbar=0;mkind='';jEnd=0;
+  if(jbus){jbus.gain.cancelScheduledValues(ac.currentTime);jbus.gain.value=0}
 }
 function music(){
+  if(mode==='play'||mode==='pause'||mode==='lab')return;
   if(!ac||ac.state!=='running')return;
-  if(!mbus){mbus=ac.createGain();mbus.gain.value=0;mbus.connect(ac.destination);
-    const v=ac.createConvolver(),w=ac.createGain(),n=Math.floor(ac.sampleRate*1.1),b=ac.createBuffer(2,n,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let y=0;for(let i=0;i<n;i++){y+=((Math.random()*2-1)-y)*.35;d[i]=y*Math.pow(1-i/n,3)}}
-    v.buffer=b;w.gain.value=.22;mbus.rev=v;mbus.connect(v).connect(w).connect(ac.destination)} // 一点空间混响，听起来不那么干
-  if(jbus&&(!save.music||mode==='play'&&!S.over))jbus.gain.setTargetAtTime(0,ac.currentTime,.06); // 关音乐或马上开下一关时收掉短曲
-  if(jEnd&&(mode==='play'&&!S.over)){jEnd=0;mt=0}
-  mbus.gain.setTargetAtTime(!save.music||ac.currentTime<jEnd-.05?0:mode==='pause'?.28:mode==='play'?.85:.7,ac.currentTime,.12);
+  initMusicOutput();
+  musicOut.gain.setTargetAtTime(save.music?1:0,ac.currentTime,.03);
+  mbus.gain.setTargetAtTime(ac.currentTime<jEnd-.05?0:.7,ac.currentTime,.12);
   if(!save.music){mt=0;return}
-  const k=S&&(mode==='play'||mode==='pause')?(S.boss?'boss':'run'):'calm',L=S?S.L:selL;
+  const k='calm',L=S?S.L:selL;
   if(mt<ac.currentTime){mt=ac.currentTime+.06;if(!mkind)mbar=0}
   while(mt<ac.currentTime+.3){if(k!==mkind){mkind=k;mbar=0}playBar(ac,mbus,noise,mt,k,mbar++,[0,2,-2,3,-3,1,-1,4,-4,-5][chap(L)%10]);mt+=240/SONG[k].bpm}
 }
